@@ -27,6 +27,12 @@ adb logcat -d -s KAERU:* | grep -q quit && die "quit without reaching the bin"
 set -- $((W/2)) $((H/2)); (adb shell input swipe $1 $2 $((W/2)) $((H-110*D/160)) 1500) & sleep 1.2; shot 2b-bin; wait $!
 wait_log 'quit' || die "drop on bin did not quit"; shot 2c-gone
 adb shell am start -W -n $PKG/.MainActivity >/dev/null; FROG=$(at squid); [ -n "$FROG" ] || die "squid did not come back"; sleep 1; shot 2d-main
+# ロック画面では消え、解除すると戻る
+settings; adb logcat -c; adb shell locksettings set-pin 1234 >/dev/null; adb shell input keyevent SLEEP; wait_log ' locked' || die "did not hide on screen off"; sleep 1
+adb shell input keyevent WAKEUP; sleep 2; shot 2e-lock
+adb shell dumpsys window windows | grep -A12 'kaeru' | grep -q 'isVisible=true' && echo "::warning::a window is visible on the lock screen"
+adb shell wm dismiss-keyguard; sleep 1; adb shell input text 1234; adb shell input keyevent ENTER; wait_log 'unlocked' || die "did not come back after unlock"; sleep 1; shot 2f-unlocked
+adb shell locksettings clear --old 1234 >/dev/null
 # 長押しで設定
 settings; adb shell input swipe $FROG $FROG 1000; sleep 2
 adb shell dumpsys activity activities | grep -m1 ResumedActivity | grep -q MainActivity || die "long press did not open settings"
@@ -37,7 +43,8 @@ set -- $ASK; tap "$1 $(($2-900))"
 wait_log 'open float' || die "float not opened"; wait_log 'loaded ' >/dev/null || die "ChatGPT not loaded"; sleep 12; shot 4-float
 set -- $(at grip); adb shell input swipe $1 $2 $(($1-250)) $(($2-250)) 500; wait_log 'resized' || die "resize not saved"
 set -- $(at title); adb shell input swipe $1 $2 $(($1+100)) $(($2-400)) 500; sleep 1; shot 4b-moved
-capture over-float; shot 5-over-float; tap "$(at shut)"
+capture over-float; shot 5-over-float; tap "$(at set)"; sleep 1
+adb shell dumpsys activity activities | grep -m1 ResumedActivity | grep -q MainActivity || die "gear did not open settings"
 dest 1; settings; capture web; tap "$(at word)"; tap "$(at ask)"; wait_log 'open web' || die "browser not opened"; sleep 2; adb shell am force-stop com.android.chrome
 dest 3; settings; capture share; tap "$(at word)"; tap "$(at ask)"; wait_log 'open share app=false' || die "share not opened"; sleep 1; adb shell input keyevent BACK
 dest 0; adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 2; settings

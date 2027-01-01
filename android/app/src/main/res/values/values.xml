@@ -1,12 +1,12 @@
 <resources>
-    <color name="deep">#0F5A42</color>
+    <color name="deep">#12A5C9</color>
     <style name="Main" parent="android:Theme.Material.NoActionBar">
-        <item name="android:colorAccent">#3DDC97</item>
+        <item name="android:colorAccent">#7DF0F5</item>
         <item name="android:windowBackground">@color/ground</item>
         <item name="android:statusBarColor">@color/ground</item>
         <item name="android:navigationBarColor">@color/ground</item>
     </style>
-    <color name="ground">#08241B</color>
+    <color name="ground">#075A7D</color>
     <style name="Clear" parent="android:Theme.Translucent.NoTitleBar" />
     <string name="about">いかちゃんをタップしたときだけ画面を撮り、英語の文字を読み取ります。画面の操作や入力内容は読みません。</string>
 </resources>

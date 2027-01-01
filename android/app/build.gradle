@@ -6,8 +6,8 @@ android {
         applicationId 'io.github.junichiro999222.kaeru'
         minSdk 30
         targetSdk 35
-        versionCode 3
-        versionName '0.3.0'
+        versionCode 4
+        versionName '0.4.0'
         ndk { abiFilters 'arm64-v8a', 'x86_64' }
     }
     // 鍵はGitHubのシークレットから受け取る。無いときは、その場限りのデバッグ鍵で署名する。

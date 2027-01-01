@@ -8,11 +8,12 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.ImageView;
 import android.widget.TextView;
 
-/** 見た目の共通部品。深い緑の地に、ミント色を1色だけ効かせる。 */
+/** 見た目の共通部品。浅い海の青に、ひとでの黄色を1色だけ効かせる。 */
 final class Ui {
-    static final int GROUND = 0xFF08241B, CARD = 0xFF10382B, LINE = 0xFF1E5A45, MINT = 0xFF3DDC97, TEXT = 0xFFEAFBF3, SOFT = 0xFFA3CFBD;
+    static final int GROUND = 0xFF075A7D, CARD = 0xFF0A6A8E, LINE = 0xFF35A3C6, AQUA = 0xFF7DF0F5, SUN = 0xFFFFE14D, INK = 0xFF14285A, TEXT = 0xFFFFFFFF, SOFT = 0xFFCFF2FB;
 
     static int dp(Context c, float v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
 
@@ -32,13 +33,20 @@ final class Ui {
         t.setText(s); t.setTextSize(size); t.setTextColor(color); t.setLineSpacing(0, 1.15f);
         return t;
     }
+    static ImageView icon(Context c, int image, String name, View.OnClickListener l) {
+        ImageView v = new ImageView(c);
+        v.setImageResource(image); v.setScaleType(ImageView.ScaleType.CENTER); v.setContentDescription(name);
+        v.setBackground(new RippleDrawable(ColorStateList.valueOf(0x44FFFFFF), null, round(c, 0xFFFFFFFF, 20, 0)));
+        v.setOnClickListener(l);
+        return v;
+    }
     /** main なら塗り、そうでなければ枠だけの丸いボタン。 */
     static TextView pill(Context c, String s, boolean main, View.OnClickListener l) {
-        TextView t = text(c, s, 16, main ? GROUND : TEXT);
+        TextView t = text(c, s, 16, main ? INK : TEXT);
         t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setGravity(Gravity.CENTER); t.setMaxLines(1);
         t.setMinHeight(dp(c, 48)); t.setPadding(dp(c, 20), 0, dp(c, 20), 0);
-        Drawable d = round(c, main ? MINT : CARD, 24, main ? 0 : LINE);
+        Drawable d = round(c, main ? SUN : CARD, 24, main ? 0 : LINE);
         t.setBackground(new RippleDrawable(ColorStateList.valueOf(0x44FFFFFF), d, null));
         t.setOnClickListener(l);
         return t;

@@ -34,13 +34,13 @@ public class MainActivity extends Activity {
         top.setGravity(Gravity.CENTER_VERTICAL);
         ImageView ika = new ImageView(this);
         ika.setImageResource(R.drawable.ika);
-        top.addView(ika, new LinearLayout.LayoutParams(dp(92), dp(92)));
+        top.addView(ika, new LinearLayout.LayoutParams(dp(96), dp(96)));
         LinearLayout name = column();
         name.setPadding(dp(14), 0, 0, 0);
         TextView title = Ui.text(this, "いかちゃん", 32, Ui.TEXT);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         name.addView(title);
-        state = Ui.text(this, "", 15, Ui.MINT);
+        state = Ui.text(this, "", 15, Ui.AQUA);
         name.addView(state);
         top.addView(name);
         page.addView(top);
@@ -56,7 +56,7 @@ public class MainActivity extends Activity {
             RadioButton r = new RadioButton(this);
             r.setId(100 + i); r.setText(Dest.NAMES[i]); r.setTextSize(16); r.setTextColor(Ui.TEXT); r.setMinHeight(dp(48));
             r.setPadding(dp(8), 0, 0, 0);
-            r.setButtonTintList(ColorStateList.valueOf(Ui.MINT));
+            r.setButtonTintList(ColorStateList.valueOf(Ui.AQUA));
             to.addView(r, new RadioGroup.LayoutParams(-1, -2));
         }
         to.check(100 + Dest.get(this));
@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
         sizes = card(page, "ウィンドウの大きさ");
 
         LinearLayout how = card(page, "使い方");
-        how.addView(Ui.text(this, "・動画の上でいかちゃんをタップ\n・単語をタップ、または指でなぞって選ぶ\n・「意味」を押すとChatGPTが答える\n・単語がバーに隠れたら、バーを上下に動かす\n・いかちゃんを長押しすると、この設定が開く\n・ドラッグして下の ✕ に落とすと終了。アプリを開くと戻る", 15, Ui.TEXT));
+        how.addView(Ui.text(this, "・動画の上でいかちゃんをタップ\n・単語をタップ、または指でなぞって選ぶ\n・「意味」を押すとChatGPTが答える\n・単語がバーに隠れたら、バーを上下に動かす\n・歯車か、いかちゃんの長押しで、この設定が開く\n・ドラッグして下の ✕ に落とすと終了。アプリを開くと戻る", 15, Ui.TEXT));
         TextView note = Ui.text(this, getString(R.string.about) + "「意味」を押すと、選んだ文字と画面の英語をChatGPTに送ります。アプリに送るときは、画面の画像も付きます。", 13, Ui.SOFT);
         note.setPadding(0, dp(12), 0, 0);
         how.addView(note);

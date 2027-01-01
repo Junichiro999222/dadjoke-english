@@ -157,7 +157,7 @@ class FloatWindow {
         root.addView(box, new FrameLayout.LayoutParams(-1, -1));
 
         TextView grip = label("◢", 20);
-        grip.setGravity(Gravity.BOTTOM | Gravity.RIGHT); grip.setPadding(0, 0, dp(3), 0); grip.setTextColor(0xFF1FA97A);
+        grip.setGravity(Gravity.BOTTOM | Gravity.RIGHT); grip.setPadding(0, 0, dp(3), 0); grip.setTextColor(0xFF12A5C9);
         grip.setContentDescription("ここを持ってサイズを変える");
         Ui.noBackGesture(grip);
         grip.setOnTouchListener(new Drag(true));
@@ -179,7 +179,7 @@ class FloatWindow {
         TextView v = label(t, 14); v.setGravity(Gravity.CENTER); v.setPadding(dp(10), 0, dp(10), 0); v.setOnClickListener(l); return v;
     }
 
-    private TextView tint(TextView v) { v.setTextColor(Ui.MINT); return v; }
+    private TextView tint(TextView v) { v.setTextColor(Ui.AQUA); return v; }
 
     private void browser() {
         String q = question;
