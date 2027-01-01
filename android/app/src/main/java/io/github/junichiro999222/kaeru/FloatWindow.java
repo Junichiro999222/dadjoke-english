@@ -67,6 +67,7 @@ class FloatWindow {
     private int keyboard, ask;
     private String state = "";
     private long asked, moodAt;
+    private boolean touched = true;   // 質問のあとに自分で触ったら、勝手にスクロールしない
     private boolean waiting;   // 質問してから、ChatGPTが考え始めるまで
 
     /** 窓の外を触ったら、キーボードと戻るボタンを下のアプリに返す。 */
@@ -74,7 +75,7 @@ class FloatWindow {
         Root(Context c) { super(c); }
         @Override public boolean dispatchTouchEvent(MotionEvent e) {
             if (e.getActionMasked() == MotionEvent.ACTION_OUTSIDE) { focus(false); return true; }
-            if (e.getActionMasked() == MotionEvent.ACTION_DOWN && e.getY() > dp(HEAD)) focus(true);
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN && e.getY() > dp(HEAD)) { touched = true; focus(true); }
             return super.dispatchTouchEvent(e);
         }
         @Override public boolean dispatchKeyEvent(KeyEvent e) {
@@ -116,7 +117,7 @@ class FloatWindow {
         if (!was) { web.onResume(); layout(true); }
         if (small) fold(false);
         visible(true);
-        asked = SystemClock.elapsedRealtime(); waiting = true; lost = false;
+        asked = SystemClock.elapsedRealtime(); waiting = true; lost = touched = false;
         ask++;
         ui.removeCallbacks(tick); ui.post(tick);
         if (first) fresh(q); else type(q, ask, 0);
@@ -197,13 +198,15 @@ class FloatWindow {
         if (s.equals("busy")) waiting = false;
         else if (s.equals("ready") && waiting) { if (SystemClock.elapsedRealtime() - asked < 12_000) s = "busy"; else waiting = false; }
         if (lost) s = "lost";
+        if (s.equals("busy") && !waiting) show();
         long now = SystemClock.elapsedRealtime();
         boolean work = s.equals("busy") || s.equals("load"), worked = state.equals("busy") || state.equals("load");
-        if (!s.equals(state)) { Log.i(FrogService.TAG, "state " + s); shape(); if (s.equals("ready") && worked) web.evaluateJavascript(Page.SHOW, k -> Log.i(FrogService.TAG, "answers " + k)); state = s; if (work && worked) return; }
+        if (!s.equals(state)) { Log.i(FrogService.TAG, "state " + s); shape(); if (s.equals("ready") && worked) { show(); touched = true; } state = s; if (work && worked) return; }
         else if (!work || now - moodAt < 5000) return;
         moodAt = now;
         say(work ? mood.next() : s.equals("lost") ? Mood.LOST : Mood.READY);
     }
+    private void show() { if (!touched && !small) web.evaluateJavascript(Page.SHOW, k -> Log.i(FrogService.TAG, "show " + k)); }
     private void shape() { if (web != null) web.evaluateJavascript(Page.SHAPE, k -> Log.i(FrogService.TAG, "shape " + k)); }
     /** 入りきらない長さなら、横に流して見せる。 */
     private void say(String t) {

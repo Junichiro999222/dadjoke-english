@@ -14,10 +14,17 @@ final class Page {
 
     /** ボタンと発言の目印だけを書き出す（文章は含めない）。ページの作りが変わったときの調査用。 */
     static final String SHAPE = "(function(){" + FIND + "return bs.map(function(b){return '['+name(b)+' '+b.type+(b.disabled?' off':'')+']'}).join('')+' box='+(box?box.tagName+'#'+box.id:'')"
-            + "+' roles='+[].slice.call(d.querySelectorAll('[data-message-author-role],[data-turn],article')).map(function(e){return e.tagName+':'+(e.getAttribute('data-message-author-role')||e.getAttribute('data-turn')||'')}).join(',')})()";
+            + "})()";
 
-    /** 最後の答えの先頭を見せる。 */
-    static final String SHOW = "(function(){var a=document.querySelectorAll('[data-message-author-role=\"assistant\"],[data-turn=\"assistant\"]');if(a.length)a[a.length-1].scrollIntoView({block:'start',behavior:'smooth'});return a.length})()";
+    /** 質問文に必ず入れる言葉。ページには発言の目印がないので、これで自分の質問を見つける。 */
+    static final String MARK = "日本語で短く分かりやすく教えて";
+    private static final String MINE = "var m='" + MARK + "',mine=[].slice.call(document.querySelectorAll('body *')).filter(function(e){"
+            + "return !/^(SCRIPT|STYLE|TEXTAREA|TITLE)$/.test(e.tagName)&&!e.closest('form')&&e.offsetWidth>0&&e.textContent.indexOf(m)>=0&&![].some.call(e.children,function(k){return k.textContent.indexOf(m)>=0})});";
+
+    /** 最後の質問のすぐ次にあるもの（＝答え）の先頭を見せる。 */
+    static final String SHOW = "(function(){" + MINE + "var e=mine[mine.length-1];if(!e)return 'no question';"
+            + "while(e&&e!=document.body){var n=e.nextElementSibling;while(n&&!(n.offsetHeight>8&&n.textContent.trim().length>1&&!n.querySelector('textarea,[contenteditable=\"true\"]')))n=n.nextElementSibling;"
+            + "if(n){n.style.scrollMarginTop='64px';n.scrollIntoView({block:'start'});return 'answer '+n.tagName+' '+n.textContent.trim().length+' y='+Math.round(n.getBoundingClientRect().top)}e=e.parentElement}return 'no answer'})()";
 
     /** busy=考え中、ready=待機中、load=まだ読み込み中 */
     static final String STATE = "(function(){" + FIND + "return stop?'busy':box?'ready':'load'})()";
@@ -35,5 +42,5 @@ final class Page {
             + "if(!b||b.disabled||b.getAttribute('aria-disabled')=='true')return 'wait';b.click();if(box)box.blur();return 'sent'})()";
 
     /** この会話で送った質問の数（動作確認用） */
-    static final String COUNT = "document.querySelectorAll('[data-message-author-role=\"user\"]').length";
+    static final String COUNT = "(function(){" + MINE + "return mine.length})()";
 }

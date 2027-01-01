@@ -44,7 +44,7 @@ public class FrogService extends AccessibilityService {
     static volatile boolean running;
 
     private static final String HINT = "単語をタップ、またはなぞる";
-    private static final String ASK = "これについて、日本語で短く分かりやすく教えて。（スマホの画面から自動で読み取った文字なので、誤字は推測して）";
+    private static final String ASK = "これについて、" + Page.MARK + "。（スマホの画面から自動で読み取った文字なので、誤字は推測して）";
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private WindowManager wm;
