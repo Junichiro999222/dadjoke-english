@@ -108,6 +108,7 @@ public class FrogService extends AccessibilityService {
         frog = new ImageView(this);
         frog.setImageResource(R.drawable.ika);
         frog.setContentDescription("いかちゃん：画面の英語を調べる");
+        Ui.noBackGesture(frog);
         frog.setOnClickListener(v -> capture());
         frog.setOnTouchListener(new View.OnTouchListener() {
             float x, y; int fx, fy; boolean moved, held;

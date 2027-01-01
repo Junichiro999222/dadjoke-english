@@ -13,7 +13,7 @@ capture() { adb logcat -c; adb shell input tap $FROG; wait_log 'panel words=' ||
 adb shell settings put system user_rotation 0; adb uninstall $PKG >/dev/null 2>&1; adb logcat -c
 adb install -r "$1" || die "install"
 adb shell am start -W -n $PKG/.MainActivity; sleep 2; shot 1-setup
-adb shell input swipe 540 1900 540 700 400; sleep 1; shot 1b-sizes
+adb shell input swipe 540 1900 540 700 400; sleep 1; shot 1b-sizes; adb shell input swipe 540 700 540 2200 300; adb shell input swipe 540 700 540 2200 300
 dest() { adb logcat -c; adb shell am start -W -n $PKG/.MainActivity >/dev/null; tap "$(at to$1)"; }
 adb logcat -c
 adb shell settings put secure enabled_accessibility_services $PKG/$PKG.FrogService

@@ -137,6 +137,7 @@ class FloatWindow {
         TextView title = label("━  ChatGPT", 15);
         title.setGravity(Gravity.CENTER_VERTICAL); title.setPadding(dp(12), 0, 0, 0);
         title.setContentDescription("ここを持って動かす");
+        Ui.noBackGesture(title);
         title.setOnTouchListener(new Drag(false));
         head.addView(title, new LinearLayout.LayoutParams(0, dp(42), 1));
         head.addView(tint(button("ブラウザで開く", v -> browser())), new LinearLayout.LayoutParams(-2, dp(42)));
@@ -158,6 +159,7 @@ class FloatWindow {
         TextView grip = label("◢", 20);
         grip.setGravity(Gravity.BOTTOM | Gravity.RIGHT); grip.setPadding(0, 0, dp(3), 0); grip.setTextColor(0xFF1FA97A);
         grip.setContentDescription("ここを持ってサイズを変える");
+        Ui.noBackGesture(grip);
         grip.setOnTouchListener(new Drag(true));
         root.addView(grip, new FrameLayout.LayoutParams(dp(36), dp(36), Gravity.BOTTOM | Gravity.RIGHT));
         layoutBeforeAdd();

@@ -16,6 +16,11 @@ final class Ui {
 
     static int dp(Context c, float v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
 
+    /** 画面の端にあっても、ドラッグが「戻る」ジェスチャーにならないようにする。 */
+    static void noBackGesture(View v) {
+        v.addOnLayoutChangeListener((x, l, t, r, b, ol, ot, or, ob) -> x.setSystemGestureExclusionRects(java.util.Collections.singletonList(new android.graphics.Rect(0, 0, r - l, b - t))));
+    }
+
     static GradientDrawable round(Context c, int fill, float radius, int line) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(fill); d.setCornerRadius(dp(c, radius));
