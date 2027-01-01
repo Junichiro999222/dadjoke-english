@@ -1,6 +1,8 @@
 #!/bin/bash
 # 仮想Androidで、いかちゃんのタップからAIを開くところまでを確かめる。
 set -u
+# 仮想端末が返事をしなくなっても、テスト全体が止まらないようにする
+adb() { timeout -k 5 90 "$(type -P adb)" "$@" </dev/null; local r=$?; [ $r = 124 ] && echo "::warning::adb timed out: $*" >&2; return $r; }
 PKG=io.github.junichiro999222.kaeru; OUT=shots; mkdir -p $OUT
 trap 'adb logcat -d > $OUT/logcat.txt' EXIT
 die() { echo "::error::$1"; adb exec-out screencap -p > $OUT/fail.png; adb logcat -d | grep -E 'KAERU|AndroidRuntime' | tail -25 | sed 's/^/::error::/'; exit 1; }
