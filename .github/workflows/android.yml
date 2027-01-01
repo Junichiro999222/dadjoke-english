@@ -22,7 +22,7 @@ jobs:
         working-directory: android
         run: |
           set -o pipefail
-          gradle --no-daemon assembleDebug 2>&1 | tee build.log || { (grep -A3 -E 'error:|ERROR:|e: ' build.log; grep -A12 'went wrong' build.log) | head -45 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g;s/^/::error::/'; exit 1; }
+          gradle --no-daemon assembleDebug 2>&1 | tee build.log || { (set +e; grep -A3 -E 'error:|ERROR:|e: ' build.log; grep -A12 'went wrong' build.log) | head -45 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g;s/^/::error::/'; exit 1; }
           cp app/build/outputs/apk/debug/app-debug.apk ../kaeru.apk
           ls -l ../kaeru.apk | sed 's/^/::notice::/'
       - name: Enable KVM
