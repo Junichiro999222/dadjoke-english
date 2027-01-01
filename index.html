@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>ダジャレ英語プレイヤー</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#16060c;color:#fff;font:500 16px/1.5 "M PLUS Rounded 1c",sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#stage{--u:min(1vw,calc((100dvh - 52px)*.0177778));width:calc(var(--u)*100);height:calc(var(--u)*56.25);display:grid;grid-template:"v s" 73% "b b" 27%/73% 27%;border:2px solid #d8447c;overflow:hidden}
+#video{grid-area:v;position:relative;background:#000}
+#video iframe,#player{position:absolute;inset:0;width:100%;height:100%;border:0}
+#blank{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:16px;background:#7ccfae;color:#12382a;font-weight:800}
+#side{grid-area:s;background:#3a0a17;border-left:2px solid #d8447c;display:flex;flex-direction:column}
+#side h1{margin:0;background:#ff8fc4;color:#1b0610;font:400 calc(var(--u)*2.4)/1.2 "Dela Gothic One",sans-serif;text-align:center;padding:.35em}
+#notes{flex:1;overflow-y:auto;padding:calc(var(--u)*1)}
+#notes div{margin-bottom:calc(var(--u)*1)}
+#notes b{display:block;font-weight:800;font-size:calc(var(--u)*1.75);line-height:1.25}
+#notes div:nth-child(3n+1) b{color:#ffe83d}#notes div:nth-child(3n+2) b{color:#ff8a8a}#notes div:nth-child(3n) b{color:#5fe6e6}
+#notes span{font-size:max(11px,calc(var(--u)*1.35));line-height:1.45;display:block}
+#bar{grid-area:b;background:linear-gradient(100deg,#e9e2f6,#fbf4fb 50%,#e6d3ee);border-top:2px solid #d8447c;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 4%;overflow:hidden}
+#en{margin:0;font:400 calc(var(--u)*3)/1.25 "Dela Gothic One",sans-serif;color:#ffe83d;-webkit-text-stroke:calc(var(--u)*.55) #33213f;paint-order:stroke fill}
+#en.long{font-size:calc(var(--u)*2.2)}
+#ja{margin:.3em 0 0;border:0;background:none;font:500 max(11px,calc(var(--u)*1.5))/1.4 "M PLUS Rounded 1c",sans-serif;color:#bfb2cb;cursor:pointer}
+#ja.show{color:#33213f;font-weight:800}#ja.off{visibility:hidden}
+#ctl{width:100%;min-height:52px;display:flex;flex-wrap:wrap;gap:4px;justify-content:center;align-items:center;padding:4px}
+#ctl button,#ctl select,dialog button{height:44px;padding:0 12px;border:0;border-radius:8px;background:#5b1a30;color:#fff;font:800 14px "M PLUS Rounded 1c",sans-serif;cursor:pointer}
+#ctl button[aria-pressed=true]{background:#ffe83d;color:#2a0a14}
+:focus-visible{outline:3px solid #5fe6e6}
+dialog{width:min(640px,94vw);max-height:92dvh;overflow:auto;border:3px solid #d8447c;border-radius:12px;background:#fff;color:#2a0a14;padding:18px}
+dialog::backdrop{background:#000a}
+dialog label{display:block;font-weight:800;margin-top:12px}
+dialog input,dialog textarea{width:100%;font:16px/1.4 sans-serif;padding:10px;border:1px solid #946;border-radius:8px}
+dialog p{margin:4px 0}#msg{color:#b00030;font-weight:800;min-height:1.5em}
+dialog button{margin:8px 6px 0 0}
+@media(orientation:portrait){body{justify-content:flex-start}
+#stage{--u:1.6vw;width:100%;height:auto;flex:1;grid-template:"v" auto "b" minmax(150px,auto) "s" 1fr/100%}
+#video{aspect-ratio:16/9}#side{border:0;border-top:2px solid #d8447c}#bar{padding:12px 16px}
+#notes{padding:14px 16px}#notes b{font-size:19px}#notes span{font-size:15px}#side h1{font-size:18px}
+#en{font-size:25px;-webkit-text-stroke-width:5px}#en.long{font-size:20px}#ja{font-size:13px}}
+</style></head><body>
+<main id="stage">
+<div id="video"><div id="player"></div><div id="blank">見本を表示中<br>「教材」から動画と字幕を入れてね</div></div>
+<aside id="side"><h1>たんご・フレーズ</h1><div id="notes"></div></aside>
+<section id="bar"><p id="en" lang="en"></p><button id="ja" title="タップでくっきり"></button></section>
+</main>
+<nav id="ctl">
+<button id="prev">前の文</button><button id="play">再生</button><button id="next">次の文</button>
+<button id="loop" aria-pressed="false">くり返し</button><button id="stop" aria-pressed="false">1文ずつ停止</button>
+<button id="jaT">訳: うすく</button>
+<select id="rate" aria-label="速度"><option value="0.5">0.5倍</option><option value="0.75">0.75倍</option><option value="1" selected>1倍</option></select>
+<button id="open">教材</button></nav>
+<dialog id="dlg">
+<label for="url">YouTubeのURL</label><input id="url" inputmode="url" placeholder="https://youtu.be/...">
+<label for="raw">字幕（文字起こしの貼り付け、または教材JSON）</label>
+<textarea id="raw" rows="9" placeholder="0:12&#10;What do you call a fish with no eyes?"></textarea>
+<p>文字起こしだけでも英語字幕は動きます。訳と解説を足すには「Claude用にコピー」して、返ってきたJSONをここに貼ります。</p>
+<p id="msg" role="status"></p>
+<button id="save">保存して使う</button><button id="copy">Claude用にコピー</button><button id="demo">見本に戻す</button><button id="close">閉じる</button>
+</dialog>
+<script>
+// 見本（動画の字幕ではなく、よくある英語ダジャレ）。
+window.LESSON={video:"",suggest:"3jkH3QDd4lE",lines:[
+{t:0,en:"What do you call a fish with no eyes?",ja:"目のない魚を何て呼ぶ？",notes:[{w:"What do you call ~?",m:"「~を何と呼ぶ？」ダジャレの定番の出だし"},{w:"with no ~",m:"~がない、~なしの"}]},
+{t:5,en:"A fsh!",ja:"フシュ！",notes:[{w:"オチ: eye と i",m:"eye（目）と文字の i は同じ発音。fish から i を取ると fsh になる"}]},
+{t:9,en:"I used to be a banker, but I lost interest.",ja:"前は銀行員だったけど、興味をなくしたんだ。",notes:[{w:"used to ~",m:"昔は~だった（今は違う）"},{w:"オチ: interest",m:"「興味」と「利息」の2つの意味を掛けている"}]},
+{t:15,en:"Oh my god, that's so bad!",ja:"うわ、ひどすぎる！",notes:[{w:"so bad",m:"ダジャレには「くだらなすぎて逆に面白い」という褒め言葉にもなる"}]}
+]};
+</script>
+<script>{
+const $=i=>document.getElementById(i),KEY='dadjoke-lesson';
+let L=window.LESSON,cur=-2,yt=null,ready=false,clock=0,playing=false,last=0,loop=false,stop=false,held=-1,jm=0;
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s?.lines?.length)L=s}catch{}
+const sec=s=>s.split(':').reduce((a,b)=>a*60+ +b,0);
+const vid=u=>(u.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/)||u.match(/^([\w-]{11})$/)||[])[1]||'';
+function parse(t){
+  t=t.trim().replace(/^```\w*\s*|\s*```$/g,'');
+  let a;
+  if(/^[[{]/.test(t)){const j=JSON.parse(t);a=Array.isArray(j)?j:j.lines}
+  else{a=[];for(const r of t.split(/\r?\n/)){const m=r.trim().match(/^((?:\d+:)?\d{1,2}:\d{2})\s*(.*)$/);
+    if(m)a.push({t:sec(m[1]),en:m[2]});else if(r.trim()&&a.length)a.at(-1).en=(a.at(-1).en+' '+r.trim()).trim()}}
+  a=(a||[]).map(x=>({t:typeof x.t==='string'&&x.t.includes(':')?sec(x.t):+x.t,end:x.end?+x.end:undefined,en:String(x.en||''),ja:String(x.ja||''),notes:Array.isArray(x.notes)?x.notes:[]})).filter(x=>x.en&&isFinite(x.t)).sort((p,q)=>p.t-q.t);
+  if(!a.length)throw Error('時刻つきの字幕が見つかりません');
+  return a}
+const end=i=>L.lines[i].end??L.lines[i+1]?.t??L.lines[i].t+5;
+const now=()=>ready?yt.getCurrentTime():clock;
+function seek(t){clock=t;held=-1;if(ready)yt.seekTo(t,true)}
+function run(p){playing=p;if(ready)p?yt.playVideo():yt.pauseVideo();$('play').textContent=p?'停止':'再生'}
+function draw(i){cur=i;const x=L.lines[i];$('en').textContent=x?.en||'';$('en').className=(x?.en.length||0)>60?'long':'';$('ja').textContent=x?.ja||'';$('ja').classList.toggle('show',jm===1);
+  $('notes').replaceChildren(...(x?.notes||[]).map(n=>{const d=document.createElement('div'),b=document.createElement('b'),s=document.createElement('span');b.textContent=n.w;s.textContent=n.m;d.append(b,s);return d}))}
+const at=t=>L.lines.findLastIndex(x=>x.t<=t+.05);
+function tick(n){const dt=(n-last)/1000;last=n;
+  if(!ready&&playing)clock+=dt*$('rate').value;
+  const t=now();
+  if(playing&&cur>=0&&t>=end(cur)-.05&&t<end(cur)+1){
+    if(loop)seek(L.lines[cur].t);
+    else if(stop&&held!==cur){held=cur;run(false)}}
+  if(!ready&&clock>end(L.lines.length-1)){run(false);clock=0}
+  const i=at(now());if(i!==cur&&!(held===cur&&!playing))draw(i);
+  requestAnimationFrame(tick)}
+function go(d){const i=Math.max(0,Math.min(L.lines.length-1,cur+d));seek(L.lines[i].t);draw(i)}
+function load(){draw(-1);clock=L.lines[0].t;const id=L.video;$('blank').hidden=!!id;$('blank').style.display=id?'none':'';
+  if(!id){if(ready)location.reload();return}
+  if(ready){yt.cueVideoById(id);return}
+  window.onYouTubeIframeAPIReady=()=>{yt=new YT.Player('player',{videoId:id,playerVars:{playsinline:1,rel:0},events:{
+    onReady(){ready=true;yt.setPlaybackRate(+$('rate').value)},
+    onStateChange(e){if(e.data===1||e.data===2||e.data===0){playing=e.data===1;$('play').textContent=playing?'停止':'再生'}},
+    onError(e){ready=false;playing=false;$('play').textContent='再生';fail(location.protocol==='file:'?'ファイルを直接開くとYouTubeは再生できません。Webに置いて開いてください':[101,150].includes(e.data)?'この動画はYouTubeの外では再生できません（年齢制限・埋め込み禁止など）。字幕だけなら下の「再生」で動きます':'動画を再生できません（エラー '+e.data+'）')}}})};
+  const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>fail('YouTubeに接続できません');document.head.append(s)}
+function fail(m){$('blank').textContent=m;$('blank').style.display=''}
+$('play').onclick=()=>run(!playing);$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
+$('loop').onclick=e=>e.target.ariaPressed=String(loop=!loop);$('stop').onclick=e=>e.target.ariaPressed=String(stop=!stop);
+$('jaT').onclick=e=>{jm=(jm+1)%3;e.target.textContent='訳: '+['うすく','くっきり','なし'][jm];$('ja').className=['','show','off'][jm]};
+$('ja').onclick=()=>$('ja').classList.toggle('show');
+$('rate').onchange=e=>{if(ready)yt.setPlaybackRate(+e.target.value)};
+$('open').onclick=()=>{run(false);$('msg').textContent='';$('url').value='https://youtu.be/'+(L.video||L.suggest);$('dlg').showModal()};
+$('close').onclick=()=>$('dlg').close();
+$('save').onclick=()=>{try{const v=vid($('url').value.trim());if(!v)throw Error('YouTubeのURLを確認してください');
+  if(!$('raw').value.trim()&&!L.video)throw Error('この動画の文字起こしを貼ってください');const lines=$('raw').value.trim()?parse($('raw').value):L.lines;L={video:v,lines};
+  try{localStorage.setItem(KEY,JSON.stringify(L))}catch{}
+  $('dlg').close();load()}catch(e){$('msg').textContent=e instanceof SyntaxError?'JSONの形が正しくありません':e.message}};
+$('demo').onclick=()=>{try{localStorage.removeItem(KEY)}catch{}location.reload()};
+$('copy').onclick=async()=>{try{const a=parse($('raw').value).map(x=>({t:x.t,en:x.en}));
+  await navigator.clipboard.writeText('次の英語字幕を日本人の英語学習者向けの教材にしてください。各行に ja（自然な日本語訳）と notes（難しい単語・スラング・フレーズを0〜3個、{"w":"語句","m":"やさしい短い日本語解説"}）を足し、ダジャレのオチの行では何と何が掛かっているかも notes で説明してください。文の途中で切れた行は自然につないで構いません（t は最初の行の値）。出力は [{"t":秒,"en":"","ja":"","notes":[]}] のJSONだけにしてください。\n\n'+JSON.stringify(a));
+  $('msg').textContent='コピーしました'}catch(e){$('msg').textContent=e.message}};
+load();draw(0);requestAnimationFrame(n=>{last=n;tick(n)})
+}</script></body></html>
