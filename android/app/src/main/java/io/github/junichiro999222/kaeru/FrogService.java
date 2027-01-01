@@ -1,10 +1,11 @@
 package io.github.junichiro999222.kaeru;
 
 import android.accessibilityservice.AccessibilityService;
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.app.KeyguardManager;
 import android.content.BroadcastReceiver;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -16,7 +17,6 @@ import android.graphics.Rect;
 import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.SystemClock;
 import android.util.Log;
 import android.view.Display;
 import android.view.Gravity;
@@ -37,17 +37,14 @@ import com.google.mlkit.vision.text.Text;
 import com.google.mlkit.vision.text.TextRecognition;
 import com.google.mlkit.vision.text.TextRecognizer;
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
 
 /** 画面に浮かぶいかちゃん。タップしたときだけ画面を撮り、端末の中で英語を読み取る。 */
 public class FrogService extends AccessibilityService {
     static final String TAG = "KAERU";
     static volatile boolean running;
 
-    private static final String HINT = "単語をタップ";
-    private static final String ASK = "意味と、この場面でのニュアンスは？ジョークならオチも。";
+    private static final String HINT = "単語をタップ、またはなぞる";
+    private static final String ASK = "これについて、日本語で短く分かりやすく教えて。（スマホの画面から自動で読み取った文字なので、誤字は推測して）";
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private WindowManager wm;
@@ -59,13 +56,15 @@ public class FrogService extends AccessibilityService {
     private TextView bin;
     private Bitmap shot;
     private boolean busy;
-    private String before = "";
-    private long beforeTime;
+    private ValueAnimator swim;
 
     @Override protected void onServiceConnected() {
         wm = getSystemService(WindowManager.class);
         ocr = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
-        chat = new FloatWindow(this);
+        chat = new FloatWindow(this, new FloatWindow.Host() {
+            @Override public void capture() { FrogService.this.capture(); }
+            @Override public void closed() { swim(false); }
+        });
         prefs().registerOnSharedPreferenceChangeListener(sizes);
         IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF);
         f.addAction(Intent.ACTION_SCREEN_ON);
@@ -88,6 +87,7 @@ public class FrogService extends AccessibilityService {
     @Override public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
         closePanel();
+        if (swim != null) swim.cancel();
         if (chat != null) chat.layout(true);
         if (frog != null) { place(); wm.updateViewLayout(frog, frogAt); }
     }
@@ -97,7 +97,8 @@ public class FrogService extends AccessibilityService {
         running = false;
         ui.removeCallbacksAndMessages(null);
         prefs().unregisterOnSharedPreferenceChangeListener(sizes);
-        if (chat != null) chat.close();
+        if (swim != null) swim.cancel();
+        if (chat != null) chat.destroy();
         closePanel();
         if (frog != null) { wm.removeView(frog); frog = null; }
         if (ocr != null) ocr.close();
@@ -119,7 +120,7 @@ public class FrogService extends AccessibilityService {
         frogAt.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         frog = new ImageView(this);
         frog.setImageResource(R.drawable.ika);
-        frog.setContentDescription("いかちゃん：画面の英語を調べる");
+        frog.setContentDescription("いかちゃん：画面の文字を調べる");
         Ui.noBackGesture(frog);
         frog.setOnClickListener(v -> capture());
         frog.setOnTouchListener(new View.OnTouchListener() {
@@ -167,6 +168,40 @@ public class FrogService extends AccessibilityService {
         Log.i(TAG, "squid " + (frogAt.x + size / 2) + " " + (frogAt.y + size / 2));
     }
 
+    /** 窓が開いたら帯の席へ、閉じたら元の場所へ泳ぐ。 */
+    private void swim(boolean in) {
+        if (frog == null) return;
+        if (swim != null) swim.cancel();
+        int half = side() / 2;
+        int[] seat = chat.seat();
+        float small = chat.seatSize() / (float) side();
+        place();
+        int hx = frogAt.x, hy = frogAt.y, sx = seat[0] - half, sy = seat[1] - half;
+        chat.seated(false);
+        swim = ValueAnimator.ofFloat(in ? 0 : 1, in ? 1 : 0);
+        swim.setDuration(420);
+        swim.addUpdateListener(a -> {
+            if (frog == null) return;
+            float t = (float) a.getAnimatedValue();
+            frogAt.x = Math.round(hx + (sx - hx) * t); frogAt.y = Math.round(hy + (sy - hy) * t);
+            frog.setScaleX(1 + (small - 1) * t); frog.setScaleY(1 + (small - 1) * t);
+            wm.updateViewLayout(frog, frogAt);
+        });
+        swim.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator a) {
+                swim = null;
+                chat.seated(true);
+                if (frog == null) return;
+                place(); frog.setScaleX(1); frog.setScaleY(1);
+                wm.updateViewLayout(frog, frogAt);
+                show(panel == null && !busy);
+                Log.i(TAG, in ? "seated" : "home");
+            }
+        });
+        show(true);
+        swim.start();
+    }
+
     private float unit(int v, int total) { return Math.max(0f, Math.min(1f, v / (float) Math.max(1, total - side()))); }
     private void place() {
         Rect s = screen();
@@ -178,10 +213,10 @@ public class FrogService extends AccessibilityService {
 
     /** 終了。画面から全部消す。ユーザー補助はオンのままなので、アプリを開けばすぐ戻せる。 */
     private void quit() {
-        hideBin(); closePanel(); chat.close();
+        if (swim != null) swim.cancel();
+        hideBin(); closePanel(); chat.destroy();
         ui.removeCallbacksAndMessages(null);
         if (frog != null) { wm.removeView(frog); frog = null; }
-        before = "";
         Log.i(TAG, "quit");
     }
 
@@ -253,7 +288,7 @@ public class FrogService extends AccessibilityService {
     }
     private void show(boolean on) {
         boolean see = on && !locked;
-        if (frog != null) frog.setVisibility(see ? View.VISIBLE : View.INVISIBLE);
+        if (frog != null) frog.setVisibility(see && (!chat.isOpen() || swim != null) ? View.VISIBLE : View.INVISIBLE);
         if (chat != null) chat.visible(see);
     }
 
@@ -292,7 +327,7 @@ public class FrogService extends AccessibilityService {
                 view.words.add(new CaptureView.Word(e.getText(), r, n));
             }
         }
-        if (view.words.isEmpty()) { fail("英語が見つかりませんでした。字幕が出ているときにタップしてね"); return; }
+        if (view.words.isEmpty()) { fail("英語が見つかりませんでした。英語が見えている画面でタップしてね"); return; }
 
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.VERTICAL);
@@ -363,34 +398,16 @@ public class FrogService extends AccessibilityService {
     private void ask(CaptureView view) {
         String picked = view.text(true), all = view.text(false);
         if (picked.isEmpty()) { Toast.makeText(this, "先に単語をタップして選んでね", Toast.LENGTH_SHORT).show(); return; }
-        long now = SystemClock.elapsedRealtime();
         // 小さい窓で答えがすぐ見えるよう、短く。選んだ言葉を先頭に置く
-        StringBuilder q = new StringBuilder("「").append(picked).append("」\n").append(ASK)
-                .append("日本語で短く。（動画で英語を勉強中。文字は自動読み取りなので誤字は推測して）");
-        if (!all.equals(picked)) q.append("\n画面の英語: ").append(cut(all.replace('\n', ' '), 500));
-        if (!before.isEmpty() && now - beforeTime < 120_000 && !before.equals(picked)) q.append("\n少し前のセリフ: ").append(cut(before, 200));
-        before = picked; beforeTime = now;
-
-        int dest = Dest.get(this);
-        if (dest == Dest.FLOAT) {
-            getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("質問", q));
-            closePanel();
-            boolean first = !chat.isOpen();
-            chat.open(q.toString(), AskActivity.url(q.toString()));
-            if (first && frog != null) { wm.removeView(frog); wm.addView(frog, frogAt); }   // いかちゃんを窓より手前に
-            return;
-        }
-        chat.close();
-        Intent i = new Intent(this, AskActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
-                .putExtra("q", q.toString()).putExtra("dest", dest);
-        if (dest != Dest.WEB) {
-            File dir = new File(getCacheDir(), "shots"), f = new File(dir, "shot.jpg");
-            dir.mkdirs();
-            try (FileOutputStream o = new FileOutputStream(f)) { shot.compress(Bitmap.CompressFormat.JPEG, 88, o); i.putExtra("image", f.getPath()); }
-            catch (IOException e) { Log.e(TAG, "save", e); }
-        }
+        StringBuilder q = new StringBuilder("「").append(picked).append("」\n").append(ASK);
+        if (!all.equals(picked)) q.append("\n画面の文字: ").append(cut(all.replace('\n', ' '), 500));
+        boolean out = !chat.isOpen();
         closePanel();
-        startActivity(i);
+        chat.open(q.toString());
+        if (!out || frog == null) return;
+        wm.removeView(frog); wm.addView(frog, frogAt);   // 泳ぐあいだ、窓より手前に
+        frog.setVisibility(View.VISIBLE);
+        ui.postDelayed(() -> { if (chat.isOpen() && !locked) swim(true); }, 250);
     }
 
     private static String cut(String s, int n) { return s.length() <= n ? s : s.substring(0, n) + "…"; }

@@ -6,8 +6,8 @@ android {
         applicationId 'io.github.junichiro999222.kaeru'
         minSdk 30
         targetSdk 35
-        versionCode 4
-        versionName '0.4.0'
+        versionCode 5
+        versionName '0.5.0'
         ndk { abiFilters 'arm64-v8a', 'x86_64' }
     }
     // 鍵はGitHubのシークレットから受け取る。無いときは、その場限りのデバッグ鍵で署名する。
@@ -21,6 +21,5 @@ android {
 dependencies {
     implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
     implementation 'androidx.core:core:1.13.1'
-    implementation 'androidx.browser:browser:1.8.0'
     implementation 'com.google.mlkit:text-recognition:16.0.1'
 }

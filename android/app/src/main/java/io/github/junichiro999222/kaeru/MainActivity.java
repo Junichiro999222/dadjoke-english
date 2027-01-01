@@ -7,23 +7,19 @@ import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
-import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import java.util.function.IntConsumer;
 
-/** はじめの設定と、送り先・大きさの設定。アプリを開くと、終了していたいかちゃんも戻る。 */
+/** はじめの設定と、窓の大きさの設定。アプリを開くと、終了していたいかちゃんも戻る。 */
 public class MainActivity extends Activity {
     private TextView state;
     private LinearLayout setup, sizes;
-    private RadioGroup to;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -46,29 +42,19 @@ public class MainActivity extends Activity {
         page.addView(top);
 
         setup = card(page, "はじめに");
-        setup.addView(Ui.text(this, "ユーザー補助で「いかちゃん」をオンにしてください。\n止められたときは、アプリ情報の右上の ︙ から「制限付き設定を許可」を選んで、もう一度オンにします。", 15, Ui.SOFT));
-        add(setup, Ui.pill(this, "ユーザー補助を開く", true, v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
-        add(setup, Ui.pill(this, "アプリ情報を開く", false, v -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())))));
-
-        LinearLayout send = card(page, "質問の送り先");
-        to = new RadioGroup(this);
-        for (int i = 0; i < Dest.NAMES.length; i++) {
-            RadioButton r = new RadioButton(this);
-            r.setId(100 + i); r.setText(Dest.NAMES[i]); r.setTextSize(16); r.setTextColor(Ui.TEXT); r.setMinHeight(dp(48));
-            r.setPadding(dp(8), 0, 0, 0);
-            r.setButtonTintList(ColorStateList.valueOf(Ui.AQUA));
-            to.addView(r, new RadioGroup.LayoutParams(-1, -2));
-        }
-        to.check(100 + Dest.get(this));
-        to.setOnCheckedChangeListener((x, id) -> Dest.set(this, id - 100));
-        send.addView(to);
-        send.addView(Ui.text(this, "Googleアカウントでログインして使うときは「ブラウザ」へ。", 13, Ui.SOFT));
+        add(setup, Ui.pill(this, "① アプリ情報を開く", true, v -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())))));
+        setup.addView(step("右上の ︙ から「制限付き設定を許可」を選ぶ"));
+        add(setup, Ui.pill(this, "② ユーザー補助を開く", true, v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
+        setup.addView(step("「いかちゃん」をオンにする"));
+        TextView tip = Ui.text(this, "①の ︙ や項目が見つからないときは、先に②でオンにしようとしてみてください。「制限付き設定」と止められたあと、①に出てきます。", 13, Ui.SOFT);
+        tip.setPadding(0, dp(14), 0, 0);
+        setup.addView(tip);
 
         sizes = card(page, "ウィンドウの大きさ");
 
         LinearLayout how = card(page, "使い方");
-        how.addView(Ui.text(this, "・動画の上でいかちゃんをタップ\n・単語をタップ、または指でなぞって選ぶ\n・「意味」を押すとChatGPTが答える\n・単語がバーに隠れたら、バーを上下に動かす\n・歯車か、いかちゃんの長押しで、この設定が開く\n・ドラッグして下の ✕ に落とすと終了。アプリを開くと戻る", 15, Ui.TEXT));
-        TextView note = Ui.text(this, getString(R.string.about) + "「意味」を押すと、選んだ文字と画面の英語をChatGPTに送ります。アプリに送るときは、画面の画像も付きます。", 13, Ui.SOFT);
+        how.addView(Ui.text(this, "・聞きたい画面でいかちゃんをタップ\n・単語をタップ、または指でなぞって選ぶ\n・「意味」を押すとChatGPTが答える\n・答えが出ているあいだ、いかちゃんは窓の上の帯に入る。そこでタップすると続けて質問できる\n・━ で細長いタブに、□ で元の大きさに\n・✕ で閉じても、次の質問は同じ会話に続く\n・メニューが文字に重なったら、上下に動かす\n・歯車か、いかちゃんの長押しで、この設定が開く\n・いかちゃんを下の ✕ に落とすと終了。会話も終わり。アプリを開くと戻る", 15, Ui.TEXT));
+        TextView note = Ui.text(this, getString(R.string.about) + "「意味」を押すと、選んだ文字と画面の英語の文字をChatGPTに送ります。画像は送りません。", 13, Ui.SOFT);
         note.setPadding(0, dp(12), 0, 0);
         how.addView(note);
 
@@ -87,13 +73,6 @@ public class MainActivity extends Activity {
         state.setText(FrogService.running ? "およいでいます" : "まだオフです");
         setup.setVisibility(FrogService.running ? View.GONE : View.VISIBLE);
         showSizes();
-        to.postDelayed(() -> {
-            int[] p = new int[2];
-            for (int i = 0; i < to.getChildCount(); i++) {
-                View r = to.getChildAt(i); r.getLocationOnScreen(p);
-                Log.i(FrogService.TAG, "to" + i + " " + (p[0] + dp(60)) + " " + (p[1] + r.getHeight() / 2));
-            }
-        }, 500);
     }
 
     private void showSizes() {
@@ -126,6 +105,7 @@ public class MainActivity extends Activity {
         return l;
     }
 
+    private TextView step(String s) { TextView t = Ui.text(this, s, 15, Ui.TEXT); t.setPadding(dp(4), dp(8), 0, 0); return t; }
     private int dp(float v) { return Ui.dp(this, v); }
     private LinearLayout column() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); return l; }
     private LinearLayout card(LinearLayout page, String head) {

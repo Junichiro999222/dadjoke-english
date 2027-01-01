@@ -1,6 +1,6 @@
-# いかちゃんのドット絵（32x32）。左半分を文字で描き、左右対称に展開してから、右下の影と非対称の部分を足す。
+# いかちゃんのドット絵（32x32）。左半分を文字で描き、左右に展開してから、腕の高さを変え、右下の影と非対称の部分を足す。
 from PIL import Image
-P={'.':None,'K':'#14285A','W':'#FFFFFF','L':'#C9F1FF','B':'#7FCBF5','D':'#4A93DC','C':'#3FD6E8','T':'#1FA3CF','P':'#FF9DB8','Y':'#FFE14D'}
+P={'.':None,'K':'#14285A','W':'#FFFFFF','L':'#C9F1FF','B':'#7FCBF5','D':'#4A93DC','C':'#3FD6E8','T':'#1FA3CF','P':'#FFECF1','Y':'#FFE14D'}
 H=[
 "..............KK",
 "............KKWW",
@@ -37,6 +37,17 @@ H=[
 ]
 assert len(H)==32 and all(len(r)==16 for r in H),[(i,len(r)) for i,r in enumerate(H) if len(r)!=16]
 g=[list(r+r[::-1]) for r in H]
+# 腕は左右で高さを変える（いかちゃんの右腕＝向かって左を高く、左腕を低く）
+o=[r[:] for r in g]
+for left,up in ((True,-2),(False,2)):
+    col=lambda i: i if left else 31-i
+    for y in range(4,24):
+        for i in range(7): g[y][col(i)]='.'
+    for y in range(6,22):
+        for i in range(7):
+            if o[y][col(i)]!='.': g[y+up][col(i)]=o[y][col(i)]
+    for y in range(13,23): g[y][col(7)]='K'
+    for y in (19,20): g[y+up][col(7)]='W'
 # 光は左上から。白の右側と下側に、段階的に影を入れる
 import copy
 s=copy.deepcopy(g)

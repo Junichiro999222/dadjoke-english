@@ -18,7 +18,6 @@ adb shell settings put system user_rotation 0; adb uninstall $PKG >/dev/null 2>&
 adb install -r "$1" || die "install"
 adb shell am start -W -n $PKG/.MainActivity; sleep 2; shot 1-setup
 adb shell input swipe 540 1900 540 700 400; sleep 1; shot 1b-sizes; adb shell input swipe 540 700 540 2200 300; adb shell input swipe 540 700 540 2200 300
-dest() { adb logcat -c; adb shell am start -W -n $PKG/.MainActivity >/dev/null; tap "$(at to$1)"; }
 adb logcat -c
 adb shell settings put secure enabled_accessibility_services $PKG/$PKG.FrogService
 adb shell settings put secure accessibility_enabled 1
@@ -45,16 +44,30 @@ tap "$(at word)"; shot 3-pick
 B=$(at bar); set -- $B; adb shell input swipe $1 $2 $1 $(($2-900)) 400; sleep .5; shot 3b-bar-moved
 set -- $ASK; tap "$1 $(($2-900))"
 wait_log 'open float' || die "float not opened"; wait_log 'loaded ' >/dev/null || die "ChatGPT not loaded"; sleep 12; shot 4-float
-set -- $(at grip); adb shell input swipe $1 $2 $(($1-250)) $(($2-250)) 500; wait_log 'resized' || die "resize not saved"
+wait_log 'seated' >/dev/null || die "squid did not move into the bar"
+wait_log 'state ready' || echo "::warning::answer did not finish"; shot 4a-ready
+set -- $(at grip); adb shell input swipe $1 $2 $(($1-250)) $(($2-250)) 500; wait_log 'resized' || die "resize not saved"; sleep 1
 set -- $(at title); adb shell input swipe $1 $2 $(($1+100)) $(($2-400)) 500; sleep 1; shot 4b-moved
-capture over-float; shot 5-over-float; tap "$(at set)"; sleep 1
+# キーボードをよける（下に戻してから入力欄を触る）
+set -- $(at title); adb shell input swipe $1 $2 $1 $(($2+600)) 500; sleep 1.5
+tap "$(at composer)"; wait_log 'keyboard [1-9]' || { shot 4c-keyboard; die "window did not avoid the keyboard"; }; sleep 1.5; shot 4c-keyboard
+adb shell input tap $((W/2)) 250; sleep 2
+# 最小化すると細長いタブになり、動かせて、元に戻る
+P=$(at fold); adb logcat -c; tap "$P"; wait_log 'KAERU *: folded' || die "did not fold"; sleep 1; shot 5a-folded
+set -- $(at title); adb shell input swipe $1 $2 $(($1+150)) $(($2-500)) 500; sleep 1.5; shot 5b-folded-moved
+P=$(at fold); adb logcat -c; tap "$P"; wait_log 'unfolded' || die "did not unfold"; sleep 1; shot 5c-unfolded
+# 帯の中のいかちゃんから続けて質問しても、✕で閉じてから質問しても、同じ会話に続く
+again() { tap "$(at word)"; tap "$(at ask)"; for _ in 1 2 3 4; do wait_log "same chat users=" && break; done; sleep 2; shot $2; adb logcat -d -s KAERU:* | grep -q "same chat users=$1" || die "not the same chat ($2)"; }
+HOME_AT=$FROG; FROG=$(at seat); capture from-bar; shot 6a-over-float; again 2 6b-second
+P=$(at close); adb logcat -c; tap "$P"; wait_log 'home' || die "squid did not come home"; sleep 1; shot 6c-closed
+FROG=$HOME_AT; capture after-close; again 3 6d-third
+# 歯車で設定
+FROG=$(at seat); capture gear; tap "$(at set)"; sleep 1
 adb shell dumpsys activity activities | grep -m1 ResumedActivity | grep -q MainActivity || die "gear did not open settings"
-dest 1; settings; capture web; tap "$(at word)"; tap "$(at ask)"; wait_log 'open web' || die "browser not opened"; sleep 2; adb shell am force-stop com.android.chrome
-dest 3; settings; capture share; tap "$(at word)"; tap "$(at ask)"; wait_log 'open share app=false' || die "share not opened"; sleep 1; adb shell input keyevent BACK
-dest 0; adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 2; settings
+adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 2; settings
 adb logcat -c; adb shell settings put secure enabled_accessibility_services '""'; sleep 1; adb shell settings put secure enabled_accessibility_services $PKG/$PKG.FrogService
-FROG=$(at squid); capture landscape; tap "$(at word)"; shot 6-wide-pick; tap "$(at ask)"
-wait_log 'open float' || die "float not opened in landscape"; sleep 12; shot 7-wide-float
+FROG=$(at squid); capture landscape; tap "$(at word)"; shot 7a-wide-pick; tap "$(at ask)"
+wait_log 'open float' || die "float not opened in landscape"; sleep 12; shot 7b-wide-float
 adb logcat -d -b crash | grep -q $PKG && die "app crashed"
 adb logcat -d -b events | grep am_anr | grep -q $PKG && die "app froze"
 echo "::notice::smoke passed"
