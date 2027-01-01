@@ -32,18 +32,20 @@ public class AskActivity extends Activity {
         }
     }
 
+    static Uri url(String q) { return new Uri.Builder().scheme("https").authority("chatgpt.com").path("/").appendQueryParameter("q", q).build(); }
+
     private void web(String q) {
         Rect s = getWindowManager().getMaximumWindowMetrics().getBounds();
         CustomTabsIntent tab = new CustomTabsIntent.Builder()
-                .setInitialActivityHeightPx(Math.round(s.height() * .62f), CustomTabsIntent.ACTIVITY_HEIGHT_ADJUSTABLE)
-                .setInitialActivityWidthPx(Math.round(s.width() * .45f))
+                .setInitialActivityHeightPx(Math.round(s.height() * Dest.height(this, s.width() > s.height()) / 100f), CustomTabsIntent.ACTIVITY_HEIGHT_ADJUSTABLE)
+                .setInitialActivityWidthPx(Math.round(s.width() * Dest.width(this, true) / 100f))
                 .setActivitySideSheetBreakpointDp(600)
                 .setToolbarCornerRadiusDp(16)
                 .setShareState(CustomTabsIntent.SHARE_STATE_OFF)
                 .build();
         String browser = CustomTabsClient.getPackageName(this, null);
         if (browser != null) tab.intent.setPackage(browser);
-        tab.intent.setData(new Uri.Builder().scheme("https").authority("chatgpt.com").path("/").appendQueryParameter("q", q).build());
+        tab.intent.setData(url(q));
         Log.i(FrogService.TAG, "open web " + browser);
         startActivityForResult(tab.intent, 1, tab.startAnimationBundle);
     }

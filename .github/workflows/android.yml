@@ -20,8 +20,15 @@ jobs:
         with: { gradle-version: '8.14' }
       - name: Build
         working-directory: android
+        env: { KAERU_KEY: '${{ secrets.KAERU_KEY }}' }
         run: |
           set -o pipefail
+          if [ -n "$KAERU_KEY" ]; then
+            export KAERU_STORE="$RUNNER_TEMP/kaeru.p12" KAERU_PASS="${KAERU_KEY%%:*}"
+            echo "::add-mask::$KAERU_PASS"
+            printf '%s' "${KAERU_KEY#*:}" | tr -d '[:space:]' | base64 -d > "$KAERU_STORE"
+            echo "::notice::signed with stable key"
+          else echo "::notice::signed with temporary key"; fi
           gradle --no-daemon assembleDebug 2>&1 | tee build.log || { (set +e; grep -A3 -E 'error:|ERROR:|e: ' build.log; grep -A12 'went wrong' build.log) | head -45 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g;s/^/::error::/'; exit 1; }
           cp app/build/outputs/apk/debug/app-debug.apk ../kaeru.apk
           ls -l ../kaeru.apk | sed 's/^/::notice::/'
@@ -45,5 +52,6 @@ jobs:
           gh release upload ci-test test-screens.zip --clobber
       - name: Publish APK
         run: |
-          gh release view v0.1.0 >/dev/null 2>&1 || gh release create v0.1.0 --target "$GITHUB_SHA" --title "カエル先生 0.1.0" --notes "Android 11以上。kaeru.apk をスマホでダウンロードして開いてください。"
-          gh release upload v0.1.0 kaeru.apk --clobber
+          V=$(sed -nE "s/.*versionName '(.*)'/\1/p" android/app/build.gradle)
+          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --target "$GITHUB_SHA" --title "カエル先生 $V" --notes "Android 11以上。kaeru.apk をスマホでダウンロードして開いてください。"
+          gh release upload "v$V" kaeru.apk --clobber

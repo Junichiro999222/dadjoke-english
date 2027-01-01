@@ -1,13 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
-    <!-- このアプリ自身は通信しない。文字認識は端末内で行い、ライブラリの利用統計の送信も外す。 -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- 通信はフローティングウィンドウのChatGPTだけ。文字認識は端末内で行い、ライブラリの利用統計の送信は外す。 -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <queries>
         <package android:name="com.openai.chatgpt" />
         <intent><action android:name="android.support.customtabs.action.CustomTabsService" /></intent>
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
     </queries>
-    <application android:label="カエル先生" android:icon="@drawable/frog" android:allowBackup="false" android:theme="@style/Main">
-        <activity android:name=".MainActivity" android:exported="true">
+    <application android:usesCleartextTraffic="false" android:label="カエル先生" android:icon="@drawable/frog" android:allowBackup="false" android:theme="@style/Main">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity>
         <activity android:name=".AskActivity" android:exported="false" android:theme="@style/Clear" android:taskAffinity="" android:excludeFromRecents="true"

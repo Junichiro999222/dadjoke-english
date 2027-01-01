@@ -11,11 +11,14 @@ import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.TextView;
+import java.util.function.IntConsumer;
 
 /** はじめの設定画面。 */
 public class MainActivity extends Activity {
     private TextView state;
+    private LinearLayout sizes;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -39,8 +42,13 @@ public class MainActivity extends Activity {
         g.check(100 + Dest.get(this));
         g.setOnCheckedChangeListener((x, id) -> Dest.set(this, id - 100));
         box.addView(g);
-        box.addView(text("3. 動画を開いてカエルをタップ。知りたい単語をタップするか、指でなぞって選び、「意味」などを押します。\n\n"
-                + getString(R.string.about) + "\n\n小窓には、選んだ文字と画面の英語を送ります。アプリに送るときは、画面の画像も付きます。", 16));
+        box.addView(text("「フロート」が基本です。Googleアカウントでログインして使いたいときは「ブラウザ」を選んでください。", 14));
+        sizes = new LinearLayout(this);
+        sizes.setOrientation(LinearLayout.VERTICAL);
+        box.addView(text("3. ウィンドウの大きさ", 16));
+        box.addView(sizes);
+        box.addView(text("4. 動画を開いてカエルをタップ。知りたい単語をタップするか、指でなぞって選び、「意味」などを押します。\n\n"
+                + getString(R.string.about) + "\n\n「意味」などを押すと、選んだ文字と画面の英語をChatGPTに送ります。アプリに送るときは、画面の画像も付きます。", 16));
         ScrollView s = new ScrollView(this);
         s.setFitsSystemWindows(true);
         s.setBackgroundColor(0xFFF4FBE6);
@@ -51,6 +59,37 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         state.setText(FrogService.running ? "カエルは動いています" : "カエルはまだオフです");
+        showSizes();
+    }
+
+    private void showSizes() {
+        sizes.removeAllViews();
+        for (boolean wide : new boolean[]{false, true}) {
+            String way = wide ? "横画面" : "縦画面";
+            sizes.addView(slider(way + "の幅", Dest.MIN_W, Dest.width(this, wide), v -> Dest.size(this, wide, v, Dest.height(this, wide))));
+            sizes.addView(slider(way + "の高さ", Dest.MIN_H, Dest.height(this, wide), v -> Dest.size(this, wide, Dest.width(this, wide), v)));
+        }
+        sizes.addView(button("大きさを元に戻す", v -> {
+            Dest.prefs(this).edit().remove("w_tall").remove("h_tall").remove("w_wide").remove("h_wide").apply();
+            showSizes();
+        }));
+    }
+
+    private View slider(String name, int min, int value, IntConsumer save) {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        TextView t = text(name + "  " + value + "%", 15);
+        SeekBar s = new SeekBar(this);
+        s.setMin(min); s.setMax(100); s.setProgress(value);
+        s.setContentDescription(name);
+        s.setPadding(s.getPaddingLeft(), 24, s.getPaddingRight(), 24);
+        s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar b, int v, boolean user) { t.setText(name + "  " + v + "%"); if (user) save.accept(v); }
+            @Override public void onStartTrackingTouch(SeekBar b) { }
+            @Override public void onStopTrackingTouch(SeekBar b) { }
+        });
+        l.addView(t); l.addView(s);
+        return l;
     }
 
     private TextView text(String s, int size) {

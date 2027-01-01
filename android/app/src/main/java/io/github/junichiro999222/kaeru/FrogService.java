@@ -1,6 +1,8 @@
 package io.github.junichiro999222.kaeru;
 
 import android.accessibilityservice.AccessibilityService;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
@@ -52,6 +54,7 @@ public class FrogService extends AccessibilityService {
     private ImageView frog;
     private WindowManager.LayoutParams frogAt;
     private FrameLayout panel;
+    private FloatWindow chat;
     private Bitmap shot;
     private boolean busy;
     private String before = "";
@@ -60,9 +63,16 @@ public class FrogService extends AccessibilityService {
     @Override protected void onServiceConnected() {
         wm = getSystemService(WindowManager.class);
         ocr = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+        chat = new FloatWindow(this);
+        prefs().registerOnSharedPreferenceChangeListener(sizes);
         addFrog();
         running = true;
     }
+
+    // 設定でサイズを変えたら、開いている窓にもすぐ反映する
+    private final SharedPreferences.OnSharedPreferenceChangeListener sizes = (p, k) -> {
+        if (k != null && (k.startsWith("w_") || k.startsWith("h_")) && chat != null) chat.layout(false);
+    };
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) { }
     @Override public void onInterrupt() { }
@@ -70,12 +80,15 @@ public class FrogService extends AccessibilityService {
     @Override public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
         closePanel();
+        if (chat != null) chat.layout(true);
         if (frog != null) { place(); wm.updateViewLayout(frog, frogAt); }
     }
 
     @Override public void onDestroy() {
         running = false;
         ui.removeCallbacksAndMessages(null);
+        prefs().unregisterOnSharedPreferenceChangeListener(sizes);
+        if (chat != null) chat.close();
         closePanel();
         if (frog != null) { wm.removeView(frog); frog = null; }
         if (ocr != null) ocr.close();
@@ -135,6 +148,7 @@ public class FrogService extends AccessibilityService {
         if (busy || panel != null) return;
         busy = true;
         frog.setVisibility(View.INVISIBLE);
+        chat.visible(false);
         ui.postDelayed(() -> takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
             @Override public void onSuccess(ScreenshotResult r) {
                 pauseVideo();
@@ -162,6 +176,7 @@ public class FrogService extends AccessibilityService {
     private void fail(String m) {
         Log.w(TAG, "fail " + m);
         busy = false; shot = null;
+        chat.visible(true);
         if (frog != null) frog.setVisibility(View.VISIBLE);
         Toast.makeText(this, m, Toast.LENGTH_LONG).show();
     }
@@ -199,12 +214,17 @@ public class FrogService extends AccessibilityService {
         for (String[] a : ASKS) row.addView(button(a[0], 0xFF3F9B46, v -> ask(view, a[1])), new LinearLayout.LayoutParams(0, dp(50), 1));
         bar.addView(row);
         LinearLayout low = new LinearLayout(this);
-        Button dest = button("送り先: " + Dest.NAMES[Dest.get(this)], 0xFF17351D, v -> {
+        Button dest = button(Dest.NAMES[Dest.get(this)], 0xFF17351D, v -> {
             int d = (Dest.get(this) + 1) % Dest.NAMES.length;
             Dest.set(this, d);
-            ((Button) v).setText("送り先: " + Dest.NAMES[d]);
+            ((Button) v).setText(Dest.NAMES[d]);
         });
         low.addView(dest, new LinearLayout.LayoutParams(0, dp(50), 2));
+        Button set = button("設定", 0xFF17351D, v -> {
+            closePanel();
+            startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        });
+        low.addView(set, new LinearLayout.LayoutParams(0, dp(50), 1));
         low.addView(button("閉じる", 0xFF17351D, v -> closePanel()), new LinearLayout.LayoutParams(0, dp(50), 1));
         bar.addView(low);
 
@@ -228,7 +248,7 @@ public class FrogService extends AccessibilityService {
             CaptureView.Word w = view.words.get(0);
             Log.i(TAG, "panel words=" + view.words.size());
             Log.i(TAG, "word " + w.box.centerX() + " " + w.box.centerY());
-            logAt("ask", row.getChildAt(0)); logAt("dest", dest);
+            logAt("ask", row.getChildAt(0)); logAt("dest", dest); logAt("set", set);
         }, 400);
     }
 
@@ -249,6 +269,7 @@ public class FrogService extends AccessibilityService {
     private void closePanel() {
         if (panel != null) { wm.removeView(panel); panel = null; }
         shot = null; busy = false;
+        if (chat != null) chat.visible(true);
         if (frog != null) frog.setVisibility(View.VISIBLE);
     }
 
@@ -264,6 +285,13 @@ public class FrogService extends AccessibilityService {
         before = picked; beforeTime = now;
 
         int dest = Dest.get(this);
+        if (dest == Dest.FLOAT) {
+            getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("質問", q));
+            closePanel();
+            chat.open(q.toString(), AskActivity.url(q.toString()));
+            return;
+        }
+        chat.close();
         Intent i = new Intent(this, AskActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
                 .putExtra("q", q.toString()).putExtra("dest", dest);
         if (dest != Dest.WEB) {
