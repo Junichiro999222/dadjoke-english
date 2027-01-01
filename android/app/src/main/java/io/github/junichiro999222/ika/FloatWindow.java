@@ -216,21 +216,26 @@ class FloatWindow {
         if (s.equals("busy")) waiting = false;
         else if (s.equals("ready") && waiting) { if (SystemClock.elapsedRealtime() - asked < 12_000) s = "busy"; else waiting = false; }
         if (lost) s = "lost";
-        if (s.equals("busy") && !waiting) show();
+        if (s.equals("busy") && !waiting) show(false);
         long now = SystemClock.elapsedRealtime();
         boolean work = s.equals("busy") || s.equals("load"), worked = state.equals("busy") || state.equals("load");
-        if (!s.equals(state)) { Log.i(IkaService.TAG, "state " + s); shape(); if (s.equals("ready") && worked) { show(); count(); touched = true; } state = s; if (work && worked) return; }
+        if (!s.equals(state)) { Log.i(IkaService.TAG, "state " + s); shape(); if (s.equals("ready") && worked) { show(true); count(); } state = s; if (work && worked) return; }
         else if (!work || now - moodAt < 5000) return;
         moodAt = now;
         status.say(work ? mood.next() : s.equals("lost") ? Mood.LOST : Mood.READY, work);
     }
-    private void show() { if (!touched && !small) web.evaluateJavascript(Page.SHOW, k -> Log.i(IkaService.TAG, "show " + k)); }
+    /** 答えの先頭を見せる。done でも答えがまだ無ければ、ページの切り替え中なので、次の「待機中」でもう一度見せる。 */
+    private void show(boolean done) {
+        if (touched || small) return;
+        int id = ask;
+        web.evaluateJavascript(Page.SHOW, k -> { Log.i(IkaService.TAG, "show " + k); if (done && id == ask && k.startsWith("\"answer")) touched = true; });
+    }
     private void count() { if (web != null) web.evaluateJavascript(Page.COUNT, k -> Log.i(IkaService.TAG, "same chat users=" + k)); }
     private void shape() { if (web != null) web.evaluateJavascript(Page.SHAPE, k -> Log.i(IkaService.TAG, "shape " + k)); }
 
     // ---------- 位置と大きさ ----------
     private int dp(float v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
-    private int ikaSize() { return Math.max(1, dp(38) / 32) * 32; }
+    private int ikaSize() { return Math.max(1, dp(43) / 36) * 36; }
     private boolean wide() { Rect b = wm.getMaximumWindowMetrics().getBounds(); return b.width() > b.height(); }
     private Rect area() {
         WindowMetrics m = wm.getMaximumWindowMetrics();

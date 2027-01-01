@@ -114,7 +114,7 @@ public class IkaService extends AccessibilityService {
 
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
     /** ドット絵がにじまないよう、32ドットの整数倍にする。 */
-    private int side() { return Math.max(1, Math.round(dp(60) / 32f)) * 32; }
+    private int side() { return Math.max(1, Math.round(dp(68) / 36f)) * 36; }
     private Rect screen() { return wm.getMaximumWindowMetrics().getBounds(); }
     private SharedPreferences prefs() { return Dest.prefs(this); }
 
