@@ -36,7 +36,7 @@ class CaptureView extends View {
         c.drawColor(0x66043A55);
         for (Word w : words) {
             RectF r = new RectF(w.box);
-            r.inset(-3 * dp, -2 * dp);
+            r.inset(Words.cjk(w.text) ? dp : -3 * dp, -2 * dp);   // 日本語は隣とくっついているので、枠を重ねない
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(w.on ? 0x88FFE14D : 0x18FFFFFF);
             c.drawRoundRect(r, 6 * dp, 6 * dp, paint);

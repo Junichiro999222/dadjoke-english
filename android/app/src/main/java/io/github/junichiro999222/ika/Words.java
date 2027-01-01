@@ -14,6 +14,7 @@ final class Words {
         return c == 'ー' || c == '々' || Character.UnicodeScript.of(c) == Character.UnicodeScript.HAN
                 || Character.UnicodeScript.of(c) == Character.UnicodeScript.HIRAGANA || Character.UnicodeScript.of(c) == Character.UnicodeScript.KATAKANA;
     }
+    private static boolean kana(String s) { return s.codePoints().allMatch(c -> c == 'ー' || Character.UnicodeScript.of(c) == Character.UnicodeScript.HIRAGANA); }
     private static boolean letter(String s) { return s.codePoints().anyMatch(Character::isLetter); }
 
     static List<CaptureView.Word> of(Text.Line line, int n) {
@@ -42,7 +43,12 @@ final class Words {
             else {
                 BreakIterator b = BreakIterator.getWordInstance(Locale.JAPANESE);
                 b.setText(token);
-                for (int p = b.first(), q = b.next(); q != BreakIterator.DONE; p = q, q = b.next()) add(out, token.substring(p, q), at, i + p, n);
+                // 辞書の区切りは「大・き・さ」のように細かいので、ひらがなは前の言葉につなげて押しやすくする
+                int from = b.first();
+                for (int p = from, q = b.next(); q != BreakIterator.DONE; p = q, q = b.next()) {
+                    if (p > from && !(kana(token.substring(p, q)) && letter(token.substring(p - 1, p)))) { add(out, token.substring(from, p), at, i + from, n); from = p; }
+                }
+                add(out, token.substring(from), at, i + from, n);
             }
             i = j + 1;
         }

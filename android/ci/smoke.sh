@@ -19,6 +19,8 @@ shot() { adb exec-out screencap -p > $OUT/$1.png; }
 tap() { adb shell input tap $1; sleep .6; }
 # ほかのアプリの「応答していません」がタップを奪わないようにする（自分のフリーズは最後にログで調べる）
 adb shell settings put global hide_error_dialogs 1
+# テスト用の端末は動きがオフなので、ひとことがはねる様子を撮るためにオンにする
+adb shell settings put global animator_duration_scale 1
 settings() { adb shell am start -W -a android.settings.SETTINGS >/dev/null; sleep 2; }
 capture() { adb logcat -c; adb shell input tap $IKA_AT; wait_log 'panel words=' || die "no words read ($1)"; wait_log 'shut [0-9]' >/dev/null; }
 adb shell settings put system user_rotation 0; adb uninstall $PKG >/dev/null 2>&1; adb logcat -c
@@ -59,7 +61,7 @@ settings; capture float; ASK=$(at ask)
 tap "$(at word)"; shot 3-pick
 B=$(at bar); set -- $B; adb shell input swipe $1 $2 $1 $(($2-900)) 400; sleep .5; shot 3b-bar-moved
 set -- $ASK; tap "$1 $(($2-900))"
-wait_log 'open float' || die "float not opened"; wait_log 'loaded ' >/dev/null || die "ChatGPT not loaded"; shot 4-busy; shot 4-busy2; sleep 12; shot 4-float
+wait_log 'open float' || die "float not opened"; wait_log 'loaded ' >/dev/null || die "ChatGPT not loaded"; for i in 1 2 3 4 5; do shot 4-busy$i; done; sleep 12; shot 4-float
 wait_log 'seated' >/dev/null || die "squid did not move into the bar"
 wait_log 'state ready' || echo "::warning::answer did not finish"; shot 4a-ready
 set -- $(at grip); adb shell input swipe $1 $2 $(($1-250)) $(($2-250)) 500; wait_log 'resized' || die "resize not saved"; sleep 1
