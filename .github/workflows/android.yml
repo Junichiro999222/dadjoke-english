@@ -43,7 +43,8 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          script: android/ci/smoke.sh kaeru.apk
+          # 仮想端末のGoogle Play開発者サービスが自動更新されると、利用中のアプリも終了させられる。その場合だけ1回やり直す
+          script: android/ci/smoke.sh kaeru.apk || { grep -q 'in dying proc com.google.android.gms' shots/logcat.txt && echo '::notice::retry after Play services update' && android/ci/smoke.sh kaeru.apk; }
       - name: Keep test screens
         if: always()
         run: |
