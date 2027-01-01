@@ -10,6 +10,8 @@ wait_log() { for _ in $(seq 40); do L=$(adb logcat -d -s KAERU:* | grep -E "$1" 
 at() { wait_log "KAERU *: $1 [0-9]" | sed -E "s/.*: $1 ([0-9]+) ([0-9]+).*/\1 \2/"; }
 shot() { adb exec-out screencap -p > $OUT/$1.png; }
 tap() { adb shell input tap $1; sleep .6; }
+# ほかのアプリの「応答していません」がタップを奪わないようにする（自分のフリーズは最後にログで調べる）
+adb shell settings put global hide_error_dialogs 1
 settings() { adb shell am start -W -a android.settings.SETTINGS >/dev/null; sleep 2; }
 capture() { adb logcat -c; adb shell input tap $FROG; wait_log 'panel words=' || die "no words read ($1)"; wait_log 'shut [0-9]' >/dev/null; }
 adb shell settings put system user_rotation 0; adb uninstall $PKG >/dev/null 2>&1; adb logcat -c
@@ -54,4 +56,5 @@ adb logcat -c; adb shell settings put secure enabled_accessibility_services '""'
 FROG=$(at squid); capture landscape; tap "$(at word)"; shot 6-wide-pick; tap "$(at ask)"
 wait_log 'open float' || die "float not opened in landscape"; sleep 12; shot 7-wide-float
 adb logcat -d -b crash | grep -q $PKG && die "app crashed"
+adb logcat -d -b events | grep am_anr | grep -q $PKG && die "app froze"
 echo "::notice::smoke passed"
