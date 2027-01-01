@@ -3,34 +3,39 @@
 set -u
 # 仮想端末が返事をしなくなっても、テスト全体が止まらないようにする
 adb() { timeout -k 5 90 "$(type -P adb)" "$@" </dev/null; local r=$?; [ $r = 124 ] && echo "::warning::adb timed out: $*" >&2; return $r; }
-PKG=io.github.junichiro999222.kaeru; OUT=shots; mkdir -p $OUT
-$(type -P adb) logcat -s 'KAERU:*' > $OUT/kaeru.txt 2>/dev/null </dev/null & LOG=$!
+PKG=io.github.junichiro999222.kaeru; CODE=io.github.junichiro999222.ika; OUT=shots; mkdir -p $OUT
+$(type -P adb) logcat -s 'IKA:*' > $OUT/ika.txt 2>/dev/null </dev/null & LOG=$!
 trap 'adb logcat -d > $OUT/logcat.txt; kill $LOG' EXIT
-die() { echo "::error::$1"; adb exec-out screencap -p > $OUT/fail.png; adb logcat -d | grep -E 'KAERU|AndroidRuntime' | tail -25 | sed 's/^/::error::/'; exit 1; }
-wait_log() { for _ in $(seq 40); do L=$(adb logcat -d -s KAERU:* | grep -E "$1" | tail -1); [ -n "$L" ] && { echo "$L"; return 0; }; sleep .5; done; return 1; }
-at() { wait_log "KAERU *: $1 [0-9]" | sed -E "s/.*: $1 ([0-9]+) ([0-9]+).*/\1 \2/"; }
+die() { echo "::error::$1"; adb exec-out screencap -p > $OUT/fail.png; adb logcat -d | grep -E 'IKA|AndroidRuntime' | tail -25 | sed 's/^/::error::/'; exit 1; }
+wait_log() { for _ in $(seq 40); do L=$(adb logcat -d -s IKA:* | grep -E "$1" | tail -1); [ -n "$L" ] && { echo "$L"; return 0; }; sleep .5; done; return 1; }
+at() { wait_log "IKA *: $1 [0-9]" | sed -E "s/.*: $1 ([0-9]+) ([0-9]+).*/\1 \2/"; }
 shot() { adb exec-out screencap -p > $OUT/$1.png; }
 tap() { adb shell input tap $1; sleep .6; }
 # ほかのアプリの「応答していません」がタップを奪わないようにする（自分のフリーズは最後にログで調べる）
 adb shell settings put global hide_error_dialogs 1
 settings() { adb shell am start -W -a android.settings.SETTINGS >/dev/null; sleep 2; }
-capture() { adb logcat -c; adb shell input tap $FROG; wait_log 'panel words=' || die "no words read ($1)"; wait_log 'shut [0-9]' >/dev/null; }
+capture() { adb logcat -c; adb shell input tap $IKA_AT; wait_log 'panel words=' || die "no words read ($1)"; wait_log 'shut [0-9]' >/dev/null; }
 adb shell settings put system user_rotation 0; adb uninstall $PKG >/dev/null 2>&1; adb logcat -c
+# 公開中の版に上書きできるか（同じ鍵で署名されているか）
+if gh release download -p ika.apk -O prev.apk --clobber && adb install prev.apk >/dev/null; then
+  if adb install -r "$1" >/dev/null; then echo "::notice::updated over $(gh release view --json tagName -q .tagName)"; else echo "::warning::cannot update over the published version"; fi
+  adb uninstall $PKG >/dev/null
+fi
 adb install -r "$1" || die "install"
-adb shell am start -W -n $PKG/.MainActivity; sleep 2; shot 1-setup
+adb shell am start -W -n $PKG/$CODE.MainActivity; sleep 2; shot 1-setup
 adb shell input swipe 540 1900 540 700 400; sleep 1; shot 1b-sizes; adb shell input swipe 540 700 540 2200 300; adb shell input swipe 540 700 540 2200 300
 adb logcat -c
-adb shell settings put secure enabled_accessibility_services $PKG/$PKG.FrogService
+adb shell settings put secure enabled_accessibility_services $PKG/$CODE.IkaService
 adb shell settings put secure accessibility_enabled 1
-FROG=$(at squid); [ -n "$FROG" ] || die "squid did not appear"
+IKA_AT=$(at squid); [ -n "$IKA_AT" ] || die "squid did not appear"
 adb shell am force-stop com.android.settings; settings; shot 1c-squid
 # ✕に落とすと終了し、アプリを開くと戻る
 set -- $(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' '); D=$(adb shell wm density | grep -oE '[0-9]+' | tail -1); W=$1; H=$2; S=$((56*D/160))
-adb logcat -c; (adb shell input swipe $FROG $((W/2)) $((H/2)) 2500) & sleep 1.5; shot 2a-drag; wait $!; sleep 1
-adb logcat -d -s KAERU:* | grep -q quit && die "quit without reaching the bin"
+adb logcat -c; (adb shell input swipe $IKA_AT $((W/2)) $((H/2)) 2500) & sleep 1.5; shot 2a-drag; wait $!; sleep 1
+adb logcat -d -s IKA:* | grep -q quit && die "quit without reaching the bin"
 set -- $((W/2)) $((H/2)); (adb shell input swipe $1 $2 $((W/2)) $((H-110*D/160)) 1500) & sleep 1.2; shot 2b-bin; wait $!
 wait_log 'quit' || die "drop on bin did not quit"; shot 2c-gone
-adb shell am start -W -n $PKG/.MainActivity >/dev/null; FROG=$(at squid); [ -n "$FROG" ] || die "squid did not come back"; sleep 1; shot 2d-main
+adb shell am start -W -n $PKG/$CODE.MainActivity >/dev/null; IKA_AT=$(at squid); [ -n "$IKA_AT" ] || die "squid did not come back"; sleep 1; shot 2d-main
 # ロック画面では消え、解除すると戻る
 settings; adb logcat -c; adb shell locksettings set-pin 1234 >/dev/null; adb shell input keyevent SLEEP; wait_log ' locked' || die "did not hide on screen off"; sleep 1
 adb shell input keyevent WAKEUP; sleep 2; shot 2e-lock
@@ -38,7 +43,7 @@ adb shell dumpsys window windows | grep -A12 'kaeru' | grep -q 'isVisible=true' 
 adb shell wm dismiss-keyguard; sleep 1; adb shell input text 1234; adb shell input keyevent ENTER; wait_log 'unlocked' || die "did not come back after unlock"; sleep 1; shot 2f-unlocked
 adb shell locksettings clear --old 1234 >/dev/null
 # 長押しで設定
-settings; adb shell input swipe $FROG $FROG 1000; sleep 2
+settings; adb shell input swipe $IKA_AT $IKA_AT 1000; sleep 2
 adb shell dumpsys activity activities | grep -m1 ResumedActivity | grep -q MainActivity || die "long press did not open settings"
 settings; capture float; ASK=$(at ask)
 tap "$(at word)"; shot 3-pick
@@ -54,20 +59,20 @@ set -- $(at title); adb shell input swipe $1 $2 $1 $(($2+600)) 500; sleep 1.5
 tap "$(at composer)"; wait_log 'keyboard [1-9]' || { shot 4c-keyboard; die "window did not avoid the keyboard"; }; sleep 1.5; shot 4c-keyboard
 adb shell input tap $((W/2)) 250; sleep 2
 # 最小化すると細長いタブになり、動かせて、元に戻る
-P=$(at fold); adb logcat -c; tap "$P"; wait_log 'KAERU *: folded' || die "did not fold"; sleep 1; shot 5a-folded
+P=$(at fold); adb logcat -c; tap "$P"; wait_log 'IKA *: folded' || die "did not fold"; sleep 1; shot 5a-folded
 set -- $(at title); adb shell input swipe $1 $2 $(($1+150)) $(($2-500)) 500; sleep 1.5; shot 5b-folded-moved
 P=$(at fold); adb logcat -c; tap "$P"; wait_log 'unfolded' || die "did not unfold"; sleep 1; shot 5c-unfolded
 # 帯の中のいかちゃんから続けて質問しても、✕で閉じてから質問しても、同じ会話に続く
-again() { tap "$(at word)"; tap "$(at ask)"; for _ in 1 2 3 4; do wait_log "same chat users=" && break; done; sleep 2; shot $2; adb logcat -d -s KAERU:* | grep -q "same chat users=$1" || die "not the same chat ($2)"; }
-HOME_AT=$FROG; FROG=$(at seat); capture from-bar; shot 6a-over-float; again 2 6b-second
+again() { tap "$(at word)"; tap "$(at ask)"; for _ in 1 2 3 4; do wait_log "same chat users=" && break; done; sleep 2; shot $2; adb logcat -d -s IKA:* | grep -q "same chat users=$1" || die "not the same chat ($2)"; }
+HOME_AT=$IKA_AT; IKA_AT=$(at seat); capture from-bar; shot 6a-over-float; again 2 6b-second
 P=$(at close); adb logcat -c; tap "$P"; wait_log 'home' || die "squid did not come home"; sleep 1; shot 6c-closed
-FROG=$HOME_AT; capture after-close; again 3 6d-third
+IKA_AT=$HOME_AT; capture after-close; again 3 6d-third
 # 歯車で設定
-FROG=$(at seat); capture gear; tap "$(at set)"; sleep 1
+IKA_AT=$(at seat); capture gear; tap "$(at set)"; sleep 1
 adb shell dumpsys activity activities | grep -m1 ResumedActivity | grep -q MainActivity || die "gear did not open settings"
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 2; settings
-adb logcat -c; adb shell settings put secure enabled_accessibility_services '""'; sleep 1; adb shell settings put secure enabled_accessibility_services $PKG/$PKG.FrogService
-FROG=$(at squid); capture landscape; tap "$(at word)"; shot 7a-wide-pick; tap "$(at ask)"
+adb logcat -c; adb shell settings put secure enabled_accessibility_services '""'; sleep 1; adb shell settings put secure enabled_accessibility_services $PKG/$CODE.IkaService
+IKA_AT=$(at squid); capture landscape; tap "$(at word)"; shot 7a-wide-pick; tap "$(at ask)"
 wait_log 'open float' || die "float not opened in landscape"; sleep 12; shot 7b-wide-float
 adb logcat -d -b crash | grep -q $PKG && die "app crashed"
 adb logcat -d -b events | grep am_anr | grep -q $PKG && die "app froze"

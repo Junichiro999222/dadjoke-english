@@ -1,4 +1,4 @@
-package io.github.junichiro999222.kaeru;
+package io.github.junichiro999222.ika;
 
 import android.accessibilityservice.AccessibilityService;
 import android.animation.Animator;
@@ -39,8 +39,8 @@ import com.google.mlkit.vision.text.TextRecognizer;
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 
 /** 画面に浮かぶいかちゃん。タップしたときだけ画面を撮り、端末の中で英語を読み取る。 */
-public class FrogService extends AccessibilityService {
-    static final String TAG = "KAERU";
+public class IkaService extends AccessibilityService {
+    static final String TAG = "IKA";
     static volatile boolean running;
 
     private static final String HINT = "単語をタップ、またはなぞる";
@@ -49,8 +49,8 @@ public class FrogService extends AccessibilityService {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private WindowManager wm;
     private TextRecognizer ocr;
-    private ImageView frog;
-    private WindowManager.LayoutParams frogAt;
+    private ImageView ika;
+    private WindowManager.LayoutParams ikaAt;
     private FrameLayout panel;
     private FloatWindow chat;
     private TextView bin;
@@ -62,7 +62,7 @@ public class FrogService extends AccessibilityService {
         wm = getSystemService(WindowManager.class);
         ocr = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
         chat = new FloatWindow(this, new FloatWindow.Host() {
-            @Override public void capture() { FrogService.this.capture(); }
+            @Override public void capture() { IkaService.this.capture(); }
             @Override public void closed() { swim(false); }
         });
         prefs().registerOnSharedPreferenceChangeListener(sizes);
@@ -72,13 +72,13 @@ public class FrogService extends AccessibilityService {
         registerReceiver(lock, f);
         locked = getSystemService(KeyguardManager.class).isKeyguardLocked();
         running = true;
-        if (!Dest.off(this)) addFrog();
+        if (!Dest.off(this)) addIka();
     }
 
     // 設定でサイズを変えたら、開いている窓にもすぐ反映する
     private final SharedPreferences.OnSharedPreferenceChangeListener sizes = (p, k) -> {
         if (k != null && (k.startsWith("w_") || k.startsWith("h_")) && chat != null) chat.layout(false);
-        if ("off".equals(k) && running) { if (Dest.off(this)) quit(); else if (frog == null) addFrog(); }
+        if ("off".equals(k) && running) { if (Dest.off(this)) quit(); else if (ika == null) addIka(); }
     };
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) { }
@@ -89,7 +89,7 @@ public class FrogService extends AccessibilityService {
         closePanel();
         if (swim != null) swim.cancel();
         if (chat != null) chat.layout(true);
-        if (frog != null) { place(); wm.updateViewLayout(frog, frogAt); }
+        if (ika != null) { place(); wm.updateViewLayout(ika, ikaAt); }
     }
 
     @Override public void onDestroy() {
@@ -100,7 +100,7 @@ public class FrogService extends AccessibilityService {
         if (swim != null) swim.cancel();
         if (chat != null) chat.destroy();
         closePanel();
-        if (frog != null) { wm.removeView(frog); frog = null; }
+        if (ika != null) { wm.removeView(ika); ika = null; }
         if (ocr != null) ocr.close();
         super.onDestroy();
     }
@@ -109,34 +109,34 @@ public class FrogService extends AccessibilityService {
     /** ドット絵がにじまないよう、32ドットの整数倍にする。 */
     private int side() { return Math.max(1, Math.round(dp(60) / 32f)) * 32; }
     private Rect screen() { return wm.getMaximumWindowMetrics().getBounds(); }
-    private SharedPreferences prefs() { return getSharedPreferences("kaeru", MODE_PRIVATE); }
+    private SharedPreferences prefs() { return Dest.prefs(this); }
 
     // ---------- いかちゃん ----------
-    private void addFrog() {
+    private void addIka() {
         int size = side();
-        frogAt = new WindowManager.LayoutParams(size, size, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        ikaAt = new WindowManager.LayoutParams(size, size, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT);
-        frogAt.gravity = Gravity.TOP | Gravity.LEFT;
-        frogAt.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-        frog = new ImageView(this);
-        frog.setImageResource(R.drawable.ika);
-        frog.setContentDescription("いかちゃん：画面の文字を調べる");
-        Ui.noBackGesture(frog);
-        frog.setOnClickListener(v -> capture());
-        frog.setOnTouchListener(new View.OnTouchListener() {
+        ikaAt.gravity = Gravity.TOP | Gravity.LEFT;
+        ikaAt.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        ika = new ImageView(this);
+        ika.setImageResource(R.drawable.ika);
+        ika.setContentDescription("いかちゃん：画面の文字を調べる");
+        Ui.noBackGesture(ika);
+        ika.setOnClickListener(v -> capture());
+        ika.setOnTouchListener(new View.OnTouchListener() {
             float x, y; int fx, fy; boolean moved, held;
-            final Runnable hold = () -> { held = true; frog.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); settings(); };
+            final Runnable hold = () -> { held = true; ika.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); settings(); };
             @Override public boolean onTouch(View v, MotionEvent e) {
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
-                        x = e.getRawX(); y = e.getRawY(); fx = frogAt.x; fy = frogAt.y; moved = held = false;
+                        x = e.getRawX(); y = e.getRawY(); fx = ikaAt.x; fy = ikaAt.y; moved = held = false;
                         ui.postDelayed(hold, 550); break;
                     case MotionEvent.ACTION_MOVE:
                         if (held) break;
                         if (!moved && Math.hypot(e.getRawX() - x, e.getRawY() - y) > dp(10)) { moved = true; ui.removeCallbacks(hold); showBin(); }
                         if (moved) {
-                            frogAt.x = fx + Math.round(e.getRawX() - x); frogAt.y = fy + Math.round(e.getRawY() - y);
-                            wm.updateViewLayout(frog, frogAt);
+                            ikaAt.x = fx + Math.round(e.getRawX() - x); ikaAt.y = fy + Math.round(e.getRawY() - y);
+                            wm.updateViewLayout(ika, ikaAt);
                             lightBin(overBin(e));
                         }
                         break;
@@ -146,54 +146,54 @@ public class FrogService extends AccessibilityService {
                             boolean drop = overBin(e);
                             hideBin();
                             if (drop) {
-                                Toast.makeText(FrogService.this, "いかちゃんは帰りました。アプリを開くと戻ります", Toast.LENGTH_LONG).show();
-                                ui.post(() -> Dest.setOff(FrogService.this, true));
+                                Toast.makeText(IkaService.this, "いかちゃんは帰りました。アプリを開くと戻ります", Toast.LENGTH_LONG).show();
+                                ui.post(() -> Dest.setOff(IkaService.this, true));
                                 break;
                             }
                             Rect s = screen();
-                            prefs().edit().putFloat("x", unit(frogAt.x, s.width())).putFloat("y", unit(frogAt.y, s.height())).apply();
-                            place(); wm.updateViewLayout(frog, frogAt);
+                            prefs().edit().putFloat("x", unit(ikaAt.x, s.width())).putFloat("y", unit(ikaAt.y, s.height())).apply();
+                            place(); wm.updateViewLayout(ika, ikaAt);
                         } else if (!held) v.performClick();
                         break;
                     case MotionEvent.ACTION_CANCEL:
-                        ui.removeCallbacks(hold); hideBin(); place(); wm.updateViewLayout(frog, frogAt); break;
+                        ui.removeCallbacks(hold); hideBin(); place(); wm.updateViewLayout(ika, ikaAt); break;
                     default: break;
                 }
                 return true;
             }
         });
         place();
-        wm.addView(frog, frogAt);
+        wm.addView(ika, ikaAt);
         show(true);
-        Log.i(TAG, "squid " + (frogAt.x + size / 2) + " " + (frogAt.y + size / 2));
+        Log.i(TAG, "squid " + (ikaAt.x + size / 2) + " " + (ikaAt.y + size / 2));
     }
 
     /** 窓が開いたら帯の席へ、閉じたら元の場所へ泳ぐ。 */
     private void swim(boolean in) {
-        if (frog == null) return;
+        if (ika == null) return;
         if (swim != null) swim.cancel();
         int half = side() / 2;
         int[] seat = chat.seat();
         float small = chat.seatSize() / (float) side();
         place();
-        int hx = frogAt.x, hy = frogAt.y, sx = seat[0] - half, sy = seat[1] - half;
+        int hx = ikaAt.x, hy = ikaAt.y, sx = seat[0] - half, sy = seat[1] - half;
         chat.seated(false);
         swim = ValueAnimator.ofFloat(in ? 0 : 1, in ? 1 : 0);
         swim.setDuration(420);
         swim.addUpdateListener(a -> {
-            if (frog == null) return;
+            if (ika == null) return;
             float t = (float) a.getAnimatedValue();
-            frogAt.x = Math.round(hx + (sx - hx) * t); frogAt.y = Math.round(hy + (sy - hy) * t);
-            frog.setScaleX(1 + (small - 1) * t); frog.setScaleY(1 + (small - 1) * t);
-            wm.updateViewLayout(frog, frogAt);
+            ikaAt.x = Math.round(hx + (sx - hx) * t); ikaAt.y = Math.round(hy + (sy - hy) * t);
+            ika.setScaleX(1 + (small - 1) * t); ika.setScaleY(1 + (small - 1) * t);
+            wm.updateViewLayout(ika, ikaAt);
         });
         swim.addListener(new AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(Animator a) {
                 swim = null;
                 chat.seated(true);
-                if (frog == null) return;
-                place(); frog.setScaleX(1); frog.setScaleY(1);
-                wm.updateViewLayout(frog, frogAt);
+                if (ika == null) return;
+                place(); ika.setScaleX(1); ika.setScaleY(1);
+                wm.updateViewLayout(ika, ikaAt);
                 show(panel == null && !busy);
                 Log.i(TAG, in ? "seated" : "home");
             }
@@ -205,8 +205,8 @@ public class FrogService extends AccessibilityService {
     private float unit(int v, int total) { return Math.max(0f, Math.min(1f, v / (float) Math.max(1, total - side()))); }
     private void place() {
         Rect s = screen();
-        frogAt.x = Math.round(prefs().getFloat("x", 1f) * (s.width() - side()));
-        frogAt.y = Math.round(prefs().getFloat("y", .3f) * (s.height() - side()));
+        ikaAt.x = Math.round(prefs().getFloat("x", 1f) * (s.width() - side()));
+        ikaAt.y = Math.round(prefs().getFloat("y", .3f) * (s.height() - side()));
     }
 
     private void settings() { startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
@@ -216,7 +216,7 @@ public class FrogService extends AccessibilityService {
         if (swim != null) swim.cancel();
         hideBin(); closePanel(); chat.destroy();
         ui.removeCallbacksAndMessages(null);
-        if (frog != null) { wm.removeView(frog); frog = null; }
+        if (ika != null) { wm.removeView(ika); ika = null; }
         Log.i(TAG, "quit");
     }
 
@@ -243,7 +243,7 @@ public class FrogService extends AccessibilityService {
         bin.setBackground(Ui.round(this, on ? Ui.SUN : 0xE60A6A8E, 34, on ? 0 : Ui.AQUA));
         bin.setTextColor(on ? Ui.INK : Ui.TEXT);
         bin.animate().scaleX(on ? 1.3f : 1).scaleY(on ? 1.3f : 1).setDuration(120);
-        if (on) frog.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        if (on) ika.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
     }
     private void hideBin() { if (bin != null) { wm.removeView((View) bin.getParent()); bin = null; } }
 
@@ -252,7 +252,7 @@ public class FrogService extends AccessibilityService {
         if (busy || panel != null || locked) return;
         busy = true;
         show(false);
-        ui.postDelayed(() -> { if (frog != null) takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
+        ui.postDelayed(() -> { if (ika != null) takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
             @Override public void onSuccess(ScreenshotResult r) {
                 pauseVideo();
                 Bitmap hard = Bitmap.wrapHardwareBuffer(r.getHardwareBuffer(), r.getColorSpace());
@@ -261,7 +261,7 @@ public class FrogService extends AccessibilityService {
                 if (soft == null) { fail("画面を撮れませんでした"); return; }
                 if (locked) { busy = false; return; }
                 shot = soft;
-                ocr.process(InputImage.fromBitmap(soft, 0)).addOnSuccessListener(FrogService.this::showPanel)
+                ocr.process(InputImage.fromBitmap(soft, 0)).addOnSuccessListener(IkaService.this::showPanel)
                         .addOnFailureListener(e -> { Log.e(TAG, "ocr", e); fail("文字を読み取れませんでした"); });
             }
             @Override public void onFailure(int code) {
@@ -288,7 +288,7 @@ public class FrogService extends AccessibilityService {
     }
     private void show(boolean on) {
         boolean see = on && !locked;
-        if (frog != null) frog.setVisibility(see && (!chat.isOpen() || swim != null) ? View.VISIBLE : View.INVISIBLE);
+        if (ika != null) ika.setVisibility(see && (!chat.isOpen() || swim != null) ? View.VISIBLE : View.INVISIBLE);
         if (chat != null) chat.visible(see);
     }
 
@@ -309,7 +309,7 @@ public class FrogService extends AccessibilityService {
 
     // ---------- 選ぶ画面 ----------
     private void showPanel(Text result) {
-        if (!running || shot == null || frog == null || locked) return;
+        if (!running || shot == null || ika == null || locked) return;
         TextView picked = Ui.text(this, HINT, 16, Ui.TEXT);
         CaptureView[] ref = new CaptureView[1];
         CaptureView view = ref[0] = new CaptureView(this, shot, () -> {
@@ -404,9 +404,9 @@ public class FrogService extends AccessibilityService {
         boolean out = !chat.isOpen();
         closePanel();
         chat.open(q.toString());
-        if (!out || frog == null) return;
-        wm.removeView(frog); wm.addView(frog, frogAt);   // 泳ぐあいだ、窓より手前に
-        frog.setVisibility(View.VISIBLE);
+        if (!out || ika == null) return;
+        wm.removeView(ika); wm.addView(ika, ikaAt);   // 泳ぐあいだ、窓より手前に
+        ika.setVisibility(View.VISIBLE);
         ui.postDelayed(() -> { if (chat.isOpen() && !locked) swim(true); }, 250);
     }
 

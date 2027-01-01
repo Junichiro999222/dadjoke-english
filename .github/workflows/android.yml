@@ -20,13 +20,13 @@ jobs:
         with: { gradle-version: '8.14' }
       - name: Build
         working-directory: android
-        env: { KAERU_KEY: '${{ secrets.KAERU_KEY }}' }
+        env: { IKA_KEY: '${{ secrets.KAERU_KEY }}' }   # Secretの登録名は最初の名前のまま
         run: |
           set -o pipefail
-          if [ -n "$KAERU_KEY" ]; then
-            export KAERU_STORE="$RUNNER_TEMP/kaeru.p12" KAERU_PASS="${KAERU_KEY%%:*}"
-            echo "::add-mask::$KAERU_PASS"
-            printf '%s' "${KAERU_KEY#*:}" | tr -d '[:space:]' | base64 -d > "$KAERU_STORE"
+          if [ -n "$IKA_KEY" ]; then
+            export IKA_STORE="$RUNNER_TEMP/ika.p12" IKA_PASS="${IKA_KEY%%:*}"
+            echo "::add-mask::$IKA_PASS"
+            printf '%s' "${IKA_KEY#*:}" | tr -d '[:space:]' | base64 -d > "$IKA_STORE"
             echo "::notice::signed with stable key"
           else echo "::notice::signed with temporary key"; fi
           gradle --no-daemon assembleDebug 2>&1 | tee build.log || { (set +e; grep -A3 -E 'error:|ERROR:|e: ' build.log; grep -A12 'went wrong' build.log) | head -45 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g;s/^/::error::/'; exit 1; }

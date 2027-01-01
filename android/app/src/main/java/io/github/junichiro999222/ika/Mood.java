@@ -1,4 +1,4 @@
-package io.github.junichiro999222.kaeru;
+package io.github.junichiro999222.ika;
 
 import java.util.ArrayList;
 import java.util.Collections;

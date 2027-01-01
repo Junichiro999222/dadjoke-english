@@ -1,4 +1,4 @@
-package io.github.junichiro999222.kaeru;
+package io.github.junichiro999222.ika;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -70,8 +70,8 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        state.setText(FrogService.running ? "およいでいます" : "まだオフです");
-        setup.setVisibility(FrogService.running ? View.GONE : View.VISIBLE);
+        state.setText(IkaService.running ? "およいでいます" : "まだオフです");
+        setup.setVisibility(IkaService.running ? View.GONE : View.VISIBLE);
         showSizes();
     }
 

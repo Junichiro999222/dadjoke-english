@@ -1,4 +1,4 @@
-package io.github.junichiro999222.kaeru;
+package io.github.junichiro999222.ika;
 
 import android.content.Context;
 import android.content.res.ColorStateList;

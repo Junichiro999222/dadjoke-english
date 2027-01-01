@@ -1,4 +1,4 @@
-package io.github.junichiro999222.kaeru;
+package io.github.junichiro999222.ika;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -7,6 +7,7 @@ import android.content.SharedPreferences;
 final class Dest {
     static final int MIN_W = 35, MIN_H = 30;
 
+    // "kaeru" は最初の名前。変えると保存した設定が消えるので、そのまま使う
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("kaeru", Context.MODE_PRIVATE); }
 
     /** ✕に落として終了した状態。アプリを開くまで出てこない。 */

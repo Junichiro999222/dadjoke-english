@@ -1,19 +1,20 @@
 plugins { id 'com.android.application' }
 android {
-    namespace 'io.github.junichiro999222.kaeru'
+    namespace 'io.github.junichiro999222.ika'
     compileSdk 35
     defaultConfig {
+        // 最初の名前のまま。変えると別のアプリ扱いになり、上書き更新できなくなる
         applicationId 'io.github.junichiro999222.kaeru'
         minSdk 30
         targetSdk 35
-        versionCode 5
-        versionName '0.5.0'
+        versionCode 6
+        versionName '0.5.1'
         ndk { abiFilters 'arm64-v8a', 'x86_64' }
     }
     // 鍵はGitHubのシークレットから受け取る。無いときは、その場限りのデバッグ鍵で署名する。
-    def keyFile = System.getenv('KAERU_STORE')
+    def keyFile = System.getenv('IKA_STORE')
     if (keyFile) {
-        signingConfigs { stable { storeFile file(keyFile); storePassword System.getenv('KAERU_PASS'); keyAlias 'kaeru'; keyPassword System.getenv('KAERU_PASS') } }
+        signingConfigs { stable { storeFile file(keyFile); storePassword System.getenv('IKA_PASS'); keyAlias 'kaeru'; keyPassword System.getenv('IKA_PASS') } }
         buildTypes { debug { signingConfig signingConfigs.stable } }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

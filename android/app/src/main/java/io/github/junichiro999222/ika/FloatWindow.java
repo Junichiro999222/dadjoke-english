@@ -1,4 +1,4 @@
-package io.github.junichiro999222.kaeru;
+package io.github.junichiro999222.ika;
 
 import android.animation.ObjectAnimator;
 import android.annotation.SuppressLint;
@@ -121,7 +121,7 @@ class FloatWindow {
         ask++;
         ui.removeCallbacks(tick); ui.post(tick);
         if (first) fresh(q); else type(q, ask, 0);
-        Log.i(FrogService.TAG, "open float");
+        Log.i(IkaService.TAG, "open float");
         logPlaces();
     }
 
@@ -131,7 +131,7 @@ class FloatWindow {
         open = false;
         visible(false);
         web.onPause();
-        Log.i(FrogService.TAG, "closed");
+        Log.i(IkaService.TAG, "closed");
         host.closed();
     }
 
@@ -163,7 +163,7 @@ class FloatWindow {
             if (r.contains("typed")) ui.postDelayed(() -> send(q, id, 0), 300);
             else if (r.contains("busy") && n < 150) ui.postDelayed(() -> type(q, id, n + 1), 600);   // 前の答えが終わるのを待つ
             else if (n < 12) ui.postDelayed(() -> type(q, id, n + 1), 600);
-            else { Log.w(FrogService.TAG, "no composer " + r); fresh(q); }
+            else { Log.w(IkaService.TAG, "no composer " + r); fresh(q); }
         });
     }
     private void send(String q, int id, int n) {
@@ -172,10 +172,10 @@ class FloatWindow {
             if (stale(id)) return;
             if (r.contains("sent")) {
                 asked = SystemClock.elapsedRealtime();
-                ui.postDelayed(() -> { shape(); if (web != null) web.evaluateJavascript(Page.COUNT, k -> Log.i(FrogService.TAG, "same chat users=" + k)); }, 2500);
+                ui.postDelayed(() -> { shape(); if (web != null) web.evaluateJavascript(Page.COUNT, k -> Log.i(IkaService.TAG, "same chat users=" + k)); }, 2500);
             } else if (n < 12) ui.postDelayed(() -> send(q, id, n + 1), 300);
             else {
-                Log.w(FrogService.TAG, "send failed"); shape();
+                Log.w(IkaService.TAG, "send failed"); shape();
                 waiting = false;
                 c.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("質問", q));
                 Toast.makeText(c, "うまく送れませんでした。質問はコピーしてあるので、貼り付けて送ってね", Toast.LENGTH_LONG).show();
@@ -201,13 +201,13 @@ class FloatWindow {
         if (s.equals("busy") && !waiting) show();
         long now = SystemClock.elapsedRealtime();
         boolean work = s.equals("busy") || s.equals("load"), worked = state.equals("busy") || state.equals("load");
-        if (!s.equals(state)) { Log.i(FrogService.TAG, "state " + s); shape(); if (s.equals("ready") && worked) { show(); touched = true; } state = s; if (work && worked) return; }
+        if (!s.equals(state)) { Log.i(IkaService.TAG, "state " + s); shape(); if (s.equals("ready") && worked) { show(); touched = true; } state = s; if (work && worked) return; }
         else if (!work || now - moodAt < 5000) return;
         moodAt = now;
         say(work ? mood.next() : s.equals("lost") ? Mood.LOST : Mood.READY);
     }
-    private void show() { if (!touched && !small) web.evaluateJavascript(Page.SHOW, k -> Log.i(FrogService.TAG, "show " + k)); }
-    private void shape() { if (web != null) web.evaluateJavascript(Page.SHAPE, k -> Log.i(FrogService.TAG, "shape " + k)); }
+    private void show() { if (!touched && !small) web.evaluateJavascript(Page.SHOW, k -> Log.i(IkaService.TAG, "show " + k)); }
+    private void shape() { if (web != null) web.evaluateJavascript(Page.SHAPE, k -> Log.i(IkaService.TAG, "shape " + k)); }
     /** 入りきらない長さなら、横に流して見せる。 */
     private void say(String t) {
         if (slide != null) slide.cancel();
@@ -269,7 +269,7 @@ class FloatWindow {
             if (screen > 0) k = screen;
             else if (over > 0) k = area().height() - (lp.y + lp.height - over);
             else if (up) k = keyboard;   // よけ終わって重なりがなくなった
-            if (k != keyboard) Log.i(FrogService.TAG, "keyboard " + k + " screen=" + screen + " over=" + over + " up=" + up);
+            if (k != keyboard) Log.i(IkaService.TAG, "keyboard " + k + " screen=" + screen + " over=" + over + " up=" + up);
         }
         if (k != keyboard) { keyboard = k; apply(); logPlaces(); }
     }
@@ -291,7 +291,7 @@ class FloatWindow {
         title.setPadding(dp(4), 0, dp(on ? 24 : 8), 0);
         for (View v : new View[]{status, web, grip}) v.setVisibility(on ? View.GONE : View.VISIBLE);
         apply();
-        Log.i(FrogService.TAG, on ? "folded" : "unfolded");
+        Log.i(IkaService.TAG, on ? "folded" : "unfolded");
         logPlaces();
     }
 
@@ -358,10 +358,10 @@ class FloatWindow {
         View[] v = {fold, ika, title, grip, (View) head.getChildAt(4), web}; String[] n = {"fold", "seat", "title", "grip", "close", "page"};
         for (int i = 0; i < v.length; i++) {
             v[i].getLocationOnScreen(p);
-            Log.i(FrogService.TAG, n[i] + " " + (p[0] + v[i].getWidth() / 2) + " " + (p[1] + v[i].getHeight() / 2));
+            Log.i(IkaService.TAG, n[i] + " " + (p[0] + v[i].getWidth() / 2) + " " + (p[1] + v[i].getHeight() / 2));
         }
-        Log.i(FrogService.TAG, "window " + lp.width + " " + lp.height + " bottom=" + (lp.y + lp.height));
-        Log.i(FrogService.TAG, "composer " + (p[0] + web.getWidth() / 2) + " " + (p[1] + web.getHeight() - dp(44)));
+        Log.i(IkaService.TAG, "window " + lp.width + " " + lp.height + " bottom=" + (lp.y + lp.height));
+        Log.i(IkaService.TAG, "composer " + (p[0] + web.getWidth() / 2) + " " + (p[1] + web.getHeight() - dp(44)));
     }
     private void logPlaces() { ui.removeCallbacks(places); ui.postDelayed(places, 700); }
 
@@ -394,7 +394,7 @@ class FloatWindow {
                     if (!moved) { if (!resize) v.performClick(); return true; }
                     if (resize) {
                         Dest.size(c, wide(), Math.round(want.width() * 100f / r.width()), Math.round(want.height() * 100f / r.height()));
-                        Log.i(FrogService.TAG, "resized " + Dest.width(c, wide()) + " " + Dest.height(c, wide()));
+                        Log.i(IkaService.TAG, "resized " + Dest.width(c, wide()) + " " + Dest.height(c, wide()));
                     }
                     logPlaces();
                     return true;
@@ -415,15 +415,15 @@ class FloatWindow {
             if ("https".equals(u.getScheme()) && (is(h, "chatgpt.com") || is(h, "openai.com") || is(h, "appleid.apple.com") || is(h, "login.microsoftonline.com") || is(h, "login.live.com"))) return false;
             // 答えの中のリンクなどは、ふだんのブラウザに任せる
             if ("https".equals(u.getScheme()) && r.hasGesture()) {
-                try { c.startActivity(new Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (ActivityNotFoundException e) { Log.w(FrogService.TAG, "no browser"); }
+                try { c.startActivity(new Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (ActivityNotFoundException e) { Log.w(IkaService.TAG, "no browser"); }
             }
             return true;
         }
         private boolean is(String h, String d) { return h.equals(d) || h.endsWith("." + d); }
         @Override public void onPageStarted(WebView v, String url, Bitmap i) { lost = false; }
-        @Override public void onPageFinished(WebView v, String url) { Log.i(FrogService.TAG, "loaded " + Uri.parse(url).getHost()); }
-        @Override public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse e) { if (r.isForMainFrame()) Log.w(FrogService.TAG, "http " + e.getStatusCode()); }
-        @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) { if (r.isForMainFrame()) { lost = true; Log.w(FrogService.TAG, "neterr " + e.getErrorCode()); } }
-        @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { Log.w(FrogService.TAG, "renderer gone"); boolean was = open; destroy(); if (was) host.closed(); return true; }
+        @Override public void onPageFinished(WebView v, String url) { Log.i(IkaService.TAG, "loaded " + Uri.parse(url).getHost()); }
+        @Override public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse e) { if (r.isForMainFrame()) Log.w(IkaService.TAG, "http " + e.getStatusCode()); }
+        @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) { if (r.isForMainFrame()) { lost = true; Log.w(IkaService.TAG, "neterr " + e.getErrorCode()); } }
+        @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { Log.w(IkaService.TAG, "renderer gone"); boolean was = open; destroy(); if (was) host.closed(); return true; }
     }
 }
