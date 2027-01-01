@@ -33,17 +33,17 @@ class CaptureView extends View {
         getLocationOnScreen(at);
         c.translate(-at[0], -at[1]);
         c.drawBitmap(shot, 0, 0, null);
-        c.drawColor(0x33000000);
+        c.drawColor(0x66062A1E);
         for (Word w : words) {
             RectF r = new RectF(w.box);
             r.inset(-3 * dp, -2 * dp);
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(w.on ? 0x88FFE83D : 0x22FFFFFF);
-            c.drawRoundRect(r, 4 * dp, 4 * dp, paint);
+            paint.setColor(w.on ? 0x773DDC97 : 0x18FFFFFF);
+            c.drawRoundRect(r, 6 * dp, 6 * dp, paint);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(w.on ? 2 * dp : dp);
-            paint.setColor(w.on ? 0xFFFFE83D : 0xAA5CC15A);
-            c.drawRoundRect(r, 4 * dp, 4 * dp, paint);
+            paint.setColor(w.on ? 0xFFFFFFFF : 0xCC3DDC97);
+            c.drawRoundRect(r, 6 * dp, 6 * dp, paint);
         }
     }
 

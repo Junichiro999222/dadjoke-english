@@ -16,13 +16,13 @@ import android.os.SystemClock;
 import android.util.Log;
 import android.view.Display;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -37,16 +37,13 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 
-/** 画面に浮かぶカエル。タップしたときだけ画面を撮り、端末の中で英語を読み取る。 */
+/** 画面に浮かぶいかちゃん。タップしたときだけ画面を撮り、端末の中で英語を読み取る。 */
 public class FrogService extends AccessibilityService {
     static final String TAG = "KAERU";
     static volatile boolean running;
 
-    private static final String[][] ASKS = {
-            {"意味", "意味と、この場面でのニュアンスは？"},
-            {"オチ解説", "ジョークのオチを説明して。何と何が掛かっているの？"},
-            {"例文", "やさしい例文を3つ、訳つきで教えて。"},
-    };
+    private static final String HINT = "単語をタップ、またはなぞる";
+    private static final String ASK = "意味と、この場面でのニュアンスは？ジョークならオチも。";
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private WindowManager wm;
@@ -55,6 +52,7 @@ public class FrogService extends AccessibilityService {
     private WindowManager.LayoutParams frogAt;
     private FrameLayout panel;
     private FloatWindow chat;
+    private TextView bin;
     private Bitmap shot;
     private boolean busy;
     private String before = "";
@@ -65,13 +63,14 @@ public class FrogService extends AccessibilityService {
         ocr = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
         chat = new FloatWindow(this);
         prefs().registerOnSharedPreferenceChangeListener(sizes);
-        addFrog();
         running = true;
+        if (!Dest.off(this)) addFrog();
     }
 
     // 設定でサイズを変えたら、開いている窓にもすぐ反映する
     private final SharedPreferences.OnSharedPreferenceChangeListener sizes = (p, k) -> {
         if (k != null && (k.startsWith("w_") || k.startsWith("h_")) && chat != null) chat.layout(false);
+        if ("off".equals(k) && running) { if (Dest.off(this)) quit(); else if (frog == null) addFrog(); }
     };
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) { }
@@ -99,7 +98,7 @@ public class FrogService extends AccessibilityService {
     private Rect screen() { return wm.getMaximumWindowMetrics().getBounds(); }
     private SharedPreferences prefs() { return getSharedPreferences("kaeru", MODE_PRIVATE); }
 
-    // ---------- カエル ----------
+    // ---------- いかちゃん ----------
     private void addFrog() {
         int size = dp(56);
         frogAt = new WindowManager.LayoutParams(size, size, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -107,25 +106,43 @@ public class FrogService extends AccessibilityService {
         frogAt.gravity = Gravity.TOP | Gravity.LEFT;
         frogAt.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         frog = new ImageView(this);
-        frog.setImageResource(R.drawable.frog);
-        frog.setContentDescription("カエル先生：画面の英語を調べる");
+        frog.setImageResource(R.drawable.ika);
+        frog.setContentDescription("いかちゃん：画面の英語を調べる");
         frog.setOnClickListener(v -> capture());
         frog.setOnTouchListener(new View.OnTouchListener() {
-            float x, y; int fx, fy; boolean moved;
+            float x, y; int fx, fy; boolean moved, held;
+            final Runnable hold = () -> { held = true; frog.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); settings(); };
             @Override public boolean onTouch(View v, MotionEvent e) {
                 switch (e.getActionMasked()) {
-                    case MotionEvent.ACTION_DOWN: x = e.getRawX(); y = e.getRawY(); fx = frogAt.x; fy = frogAt.y; moved = false; break;
+                    case MotionEvent.ACTION_DOWN:
+                        x = e.getRawX(); y = e.getRawY(); fx = frogAt.x; fy = frogAt.y; moved = held = false;
+                        ui.postDelayed(hold, 550); break;
                     case MotionEvent.ACTION_MOVE:
-                        if (Math.hypot(e.getRawX() - x, e.getRawY() - y) > dp(10)) moved = true;
-                        if (moved) { frogAt.x = fx + Math.round(e.getRawX() - x); frogAt.y = fy + Math.round(e.getRawY() - y); wm.updateViewLayout(frog, frogAt); }
+                        if (held) break;
+                        if (!moved && Math.hypot(e.getRawX() - x, e.getRawY() - y) > dp(10)) { moved = true; ui.removeCallbacks(hold); showBin(); }
+                        if (moved) {
+                            frogAt.x = fx + Math.round(e.getRawX() - x); frogAt.y = fy + Math.round(e.getRawY() - y);
+                            wm.updateViewLayout(frog, frogAt);
+                            lightBin(overBin(e));
+                        }
                         break;
                     case MotionEvent.ACTION_UP:
+                        ui.removeCallbacks(hold);
                         if (moved) {
+                            boolean drop = overBin(e);
+                            hideBin();
+                            if (drop) {
+                                Toast.makeText(FrogService.this, "いかちゃんは帰りました。アプリを開くと戻ります", Toast.LENGTH_LONG).show();
+                                ui.post(() -> Dest.setOff(FrogService.this, true));
+                                break;
+                            }
                             Rect s = screen();
                             prefs().edit().putFloat("x", unit(frogAt.x, s.width())).putFloat("y", unit(frogAt.y, s.height())).apply();
                             place(); wm.updateViewLayout(frog, frogAt);
-                        } else v.performClick();
+                        } else if (!held) v.performClick();
                         break;
+                    case MotionEvent.ACTION_CANCEL:
+                        ui.removeCallbacks(hold); hideBin(); place(); wm.updateViewLayout(frog, frogAt); break;
                     default: break;
                 }
                 return true;
@@ -133,7 +150,7 @@ public class FrogService extends AccessibilityService {
         });
         place();
         wm.addView(frog, frogAt);
-        Log.i(TAG, "frog " + (frogAt.x + size / 2) + " " + (frogAt.y + size / 2));
+        Log.i(TAG, "squid " + (frogAt.x + size / 2) + " " + (frogAt.y + size / 2));
     }
 
     private float unit(int v, int total) { return Math.max(0f, Math.min(1f, v / (float) Math.max(1, total - dp(56)))); }
@@ -143,13 +160,51 @@ public class FrogService extends AccessibilityService {
         frogAt.y = Math.round(prefs().getFloat("y", .3f) * (s.height() - dp(56)));
     }
 
+    private void settings() { startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+
+    /** 終了。画面から全部消す。ユーザー補助はオンのままなので、アプリを開けばすぐ戻せる。 */
+    private void quit() {
+        hideBin(); closePanel(); chat.close();
+        ui.removeCallbacksAndMessages(null);
+        if (frog != null) { wm.removeView(frog); frog = null; }
+        before = "";
+        Log.i(TAG, "quit");
+    }
+
+    // ---------- ドラッグ中に出る ✕ ----------
+    private int binY() { return screen().height() - dp(110); }
+    private boolean overBin(MotionEvent e) { return Math.hypot(e.getRawX() - screen().width() / 2f, e.getRawY() - binY()) < dp(64); }
+    private void showBin() {
+        if (bin != null) return;
+        bin = Ui.text(this, "✕", 26, Ui.TEXT);
+        bin.setGravity(Gravity.CENTER);
+        FrameLayout box = new FrameLayout(this);   // 大きくなっても切れないよう余白を持たせる
+        box.addView(bin, new FrameLayout.LayoutParams(dp(68), dp(68), Gravity.CENTER));
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(dp(100), dp(100), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.TOP | Gravity.LEFT;
+        lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        lp.x = screen().width() / 2 - dp(50); lp.y = binY() - dp(50);
+        wm.addView(box, lp);
+        lightBin(false);
+    }
+    private void lightBin(boolean on) {
+        if (bin == null || Boolean.valueOf(on).equals(bin.getTag())) return;
+        bin.setTag(on);
+        bin.setBackground(Ui.round(this, on ? Ui.MINT : 0xE610382B, 34, on ? 0 : Ui.MINT));
+        bin.setTextColor(on ? Ui.GROUND : Ui.TEXT);
+        bin.animate().scaleX(on ? 1.3f : 1).scaleY(on ? 1.3f : 1).setDuration(120);
+        if (on) frog.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+    }
+    private void hideBin() { if (bin != null) { wm.removeView((View) bin.getParent()); bin = null; } }
+
     // ---------- 撮影と読み取り ----------
     private void capture() {
         if (busy || panel != null) return;
         busy = true;
         frog.setVisibility(View.INVISIBLE);
         chat.visible(false);
-        ui.postDelayed(() -> takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
+        ui.postDelayed(() -> { if (frog != null) takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
             @Override public void onSuccess(ScreenshotResult r) {
                 pauseVideo();
                 Bitmap hard = Bitmap.wrapHardwareBuffer(r.getHardwareBuffer(), r.getColorSpace());
@@ -163,7 +218,7 @@ public class FrogService extends AccessibilityService {
             @Override public void onFailure(int code) {
                 fail(code == ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT ? "少し待ってからもう一度タップしてね" : "画面を撮れませんでした（" + code + "）");
             }
-        }), 150);
+        }); }, 150);
     }
 
     private void pauseVideo() {
@@ -183,12 +238,12 @@ public class FrogService extends AccessibilityService {
 
     // ---------- 選ぶ画面 ----------
     private void showPanel(Text result) {
-        if (!running || shot == null) return;
-        TextView picked = new TextView(this);
+        if (!running || shot == null || frog == null) return;
+        TextView picked = Ui.text(this, HINT, 16, Ui.TEXT);
         CaptureView[] ref = new CaptureView[1];
         CaptureView view = ref[0] = new CaptureView(this, shot, () -> {
             String s = ref[0].text(true);
-            picked.setText(s.isEmpty() ? "知りたい単語をタップ、またはなぞって選んでね" : s);
+            picked.setText(s.isEmpty() ? HINT : s);
         });
         int top = wm.getCurrentWindowMetrics().getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top;
         boolean wide = screen().width() > screen().height();
@@ -204,48 +259,36 @@ public class FrogService extends AccessibilityService {
         if (view.words.isEmpty()) { fail("英語が見つかりませんでした。字幕が出ているときにタップしてね"); return; }
 
         LinearLayout bar = new LinearLayout(this);
-        bar.setOrientation(LinearLayout.VERTICAL);
-        bar.setBackgroundColor(0xFFF4FBE6);
-        bar.setPadding(dp(12), dp(8), dp(12), dp(8));
-        picked.setText("知りたい単語をタップ、またはなぞって選んでね");
-        picked.setTextColor(0xFF17351D); picked.setTextSize(18); picked.setMaxLines(3);
-        bar.addView(picked);
-        LinearLayout row = new LinearLayout(this);
-        for (String[] a : ASKS) row.addView(button(a[0], 0xFF3F9B46, v -> ask(view, a[1])), new LinearLayout.LayoutParams(0, dp(50), 1));
-        bar.addView(row);
-        LinearLayout low = new LinearLayout(this);
-        Button dest = button(Dest.NAMES[Dest.get(this)], 0xFF17351D, v -> {
-            int d = (Dest.get(this) + 1) % Dest.NAMES.length;
-            Dest.set(this, d);
-            ((Button) v).setText(Dest.NAMES[d]);
-        });
-        low.addView(dest, new LinearLayout.LayoutParams(0, dp(50), 2));
-        Button set = button("設定", 0xFF17351D, v -> {
-            closePanel();
-            startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        });
-        low.addView(set, new LinearLayout.LayoutParams(0, dp(50), 1));
-        // バーの下に隠れた単語を選べるように、上下を入れ替える
-        Button flip = button("↕", 0xFF17351D, v -> {
-            FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) bar.getLayoutParams();
-            p.gravity = p.gravity == Gravity.TOP ? Gravity.BOTTOM : Gravity.TOP;
-            bar.setLayoutParams(p);
-            bar.requestApplyInsets();
-        });
-        flip.setContentDescription("操作バーを上下に動かす");
-        low.addView(flip, new LinearLayout.LayoutParams(dp(52), dp(50)));
-        low.addView(button("閉じる", 0xFF17351D, v -> closePanel()), new LinearLayout.LayoutParams(0, dp(50), 1));
-        bar.addView(low);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackground(Ui.round(this, 0xF210382B, 32, Ui.LINE));
+        bar.setElevation(dp(8));
+        bar.setPadding(dp(20), dp(8), dp(8), dp(8));
+        picked.setMaxLines(2);
+        picked.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        bar.addView(picked, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView mean = Ui.pill(this, "意味", true, v -> ask(view));
+        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-2, dp(48));
+        gap.leftMargin = dp(8);
+        bar.addView(mean, gap);
+        bar.addView(Ui.pill(this, "閉じる", false, v -> closePanel()), new LinearLayout.LayoutParams(gap));
 
         panel = new FrameLayout(this);
         panel.addView(view);
-        // 横画面の字幕は下に出るので、操作バーは上に置く
-        panel.addView(bar, new FrameLayout.LayoutParams(-1, -2, wide ? Gravity.TOP : Gravity.BOTTOM));
-        bar.setOnApplyWindowInsetsListener((v, in) -> {
-            android.graphics.Insets s = in.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-            boolean up = ((FrameLayout.LayoutParams) v.getLayoutParams()).gravity == Gravity.TOP;
-            v.setPadding(dp(12) + s.left, dp(8) + (up ? s.top : 0), dp(12) + s.right, dp(8) + (up ? 0 : s.bottom));
-            return in;
+        // 横画面の字幕は下に出るので、バーは上に置く。じゃまなときは、バーを持って上下に動かせる
+        android.graphics.Insets safe = wm.getMaximumWindowMetrics().getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+        FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(-1, -2, wide ? Gravity.TOP : Gravity.BOTTOM);
+        at.setMargins(dp(12) + safe.left, dp(8) + safe.top, dp(12) + safe.right, dp(12) + safe.bottom);
+        panel.addView(bar, at);
+        bar.setOnTouchListener(new View.OnTouchListener() {
+            float y, from;
+            @Override public boolean onTouch(View v, MotionEvent e) {
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { y = e.getRawY(); from = v.getTranslationY(); }
+                else if (e.getActionMasked() == MotionEvent.ACTION_MOVE) {
+                    float low = at.topMargin - v.getTop(), high = panel == null ? low : panel.getHeight() - at.bottomMargin - v.getBottom();
+                    v.setTranslationY(Math.max(low, Math.min(high, from + e.getRawY() - y)));
+                }
+                return true;
+            }
         });
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.OPAQUE);
@@ -259,22 +302,13 @@ public class FrogService extends AccessibilityService {
             for (CaptureView.Word x : view.words) if (x.box.bottom < bar.getTop() || x.box.top > bar.getBottom()) { w = x; break; }
             Log.i(TAG, "panel words=" + view.words.size());
             Log.i(TAG, "word " + w.box.centerX() + " " + w.box.centerY());
-            logAt("ask", row.getChildAt(0)); logAt("dest", dest); logAt("set", set); logAt("flip", flip);
+            logAt("ask", mean); logAt("bar", picked);
         }, 400);
     }
 
     private void logAt(String name, View v) {
         int[] p = new int[2]; v.getLocationOnScreen(p);
         Log.i(TAG, name + " " + (p[0] + v.getWidth() / 2) + " " + (p[1] + v.getHeight() / 2));
-    }
-
-    private Button button(String s, int color, View.OnClickListener l) {
-        Button b = new Button(this);
-        b.setText(s); b.setAllCaps(false); b.setTextSize(15); b.setTextColor(0xFFFFFFFF); b.setMaxLines(1);
-        b.setPadding(dp(4), 0, dp(4), 0);
-        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(color));
-        b.setOnClickListener(l);
-        return b;
     }
 
     private void closePanel() {
@@ -285,12 +319,12 @@ public class FrogService extends AccessibilityService {
     }
 
     // ---------- 質問 ----------
-    private void ask(CaptureView view, String what) {
+    private void ask(CaptureView view) {
         String picked = view.text(true), all = view.text(false);
         if (picked.isEmpty()) { Toast.makeText(this, "先に単語をタップして選んでね", Toast.LENGTH_SHORT).show(); return; }
         long now = SystemClock.elapsedRealtime();
         // 小さい窓で答えがすぐ見えるよう、短く。選んだ言葉を先頭に置く
-        StringBuilder q = new StringBuilder("「").append(picked).append("」\n").append(what)
+        StringBuilder q = new StringBuilder("「").append(picked).append("」\n").append(ASK)
                 .append("日本語で短く。（動画で英語を勉強中。文字は自動読み取りなので誤字は推測して）");
         if (!all.equals(picked)) q.append("\n画面の英語: ").append(cut(all.replace('\n', ' '), 500));
         if (!before.isEmpty() && now - beforeTime < 120_000 && !before.equals(picked)) q.append("\n少し前のセリフ: ").append(cut(before, 200));
@@ -302,7 +336,7 @@ public class FrogService extends AccessibilityService {
             closePanel();
             boolean first = !chat.isOpen();
             chat.open(q.toString(), AskActivity.url(q.toString()));
-            if (first) { wm.removeView(frog); wm.addView(frog, frogAt); }   // カエルを窓より手前に
+            if (first && frog != null) { wm.removeView(frog); wm.addView(frog, frogAt); }   // いかちゃんを窓より手前に
             return;
         }
         chat.close();

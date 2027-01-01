@@ -1,5 +1,12 @@
 <resources>
-    <style name="Main" parent="android:Theme.Material.Light.NoActionBar"><item name="android:colorAccent">#3F9B46</item></style>
+    <color name="deep">#0F5A42</color>
+    <style name="Main" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#3DDC97</item>
+        <item name="android:windowBackground">@color/ground</item>
+        <item name="android:statusBarColor">@color/ground</item>
+        <item name="android:navigationBarColor">@color/ground</item>
+    </style>
+    <color name="ground">#08241B</color>
     <style name="Clear" parent="android:Theme.Translucent.NoTitleBar" />
-    <string name="about">カエルをタップしたときだけ画面を撮り、英語の文字を読み取ります。画面の操作や入力内容は読みません。</string>
+    <string name="about">いかちゃんをタップしたときだけ画面を撮り、英語の文字を読み取ります。画面の操作や入力内容は読みません。</string>
 </resources>

@@ -30,8 +30,8 @@ jobs:
             echo "::notice::signed with stable key"
           else echo "::notice::signed with temporary key"; fi
           gradle --no-daemon assembleDebug 2>&1 | tee build.log || { (set +e; grep -A3 -E 'error:|ERROR:|e: ' build.log; grep -A12 'went wrong' build.log) | head -45 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g;s/^/::error::/'; exit 1; }
-          cp app/build/outputs/apk/debug/app-debug.apk ../kaeru.apk
-          ls -l ../kaeru.apk | sed 's/^/::notice::/'
+          cp app/build/outputs/apk/debug/app-debug.apk ../ika.apk
+          ls -l ../ika.apk | sed 's/^/::notice::/'
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -44,7 +44,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           # 仮想端末のGoogle Play開発者サービスが自動更新されると、利用中のアプリも終了させられる。その場合だけ1回やり直す
-          script: android/ci/smoke.sh kaeru.apk || { grep -q 'in dying proc com.google.android.gms' shots/logcat.txt && echo '::notice::retry after Play services update' && android/ci/smoke.sh kaeru.apk; }
+          script: android/ci/smoke.sh ika.apk || { grep -q 'in dying proc com.google.android.gms' shots/logcat.txt && echo '::notice::retry after Play services update' && android/ci/smoke.sh ika.apk; }
       - name: Keep test screens
         if: always()
         run: |
@@ -54,5 +54,5 @@ jobs:
       - name: Publish APK
         run: |
           V=$(sed -nE "s/.*versionName '(.*)'/\1/p" android/app/build.gradle)
-          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --target "$GITHUB_SHA" --title "カエル先生 $V" --notes "Android 11以上。kaeru.apk をスマホでダウンロードして開いてください。"
-          gh release upload "v$V" kaeru.apk --clobber
+          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --target "$GITHUB_SHA" --title "いかちゃん $V" --notes "Android 11以上。ika.apk をスマホでダウンロードして開いてください。"
+          gh release upload "v$V" ika.apk --clobber

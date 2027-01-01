@@ -13,6 +13,10 @@ final class Dest {
     static int get(Context c) { return Math.floorMod(prefs(c).getInt("to", FLOAT), NAMES.length); }
     static void set(Context c, int d) { prefs(c).edit().putInt("to", d).apply(); }
 
+    /** ✕に落として終了した状態。アプリを開くまで出てこない。 */
+    static boolean off(Context c) { return prefs(c).getBoolean("off", false); }
+    static void setOff(Context c, boolean v) { prefs(c).edit().putBoolean("off", v).apply(); }
+
     /** 画面に対する割合（%）。縦画面と横画面で別々に覚える。 */
     static int width(Context c, boolean wide) { return prefs(c).getInt(wide ? "w_wide" : "w_tall", wide ? 45 : 94); }
     static int height(Context c, boolean wide) { return prefs(c).getInt(wide ? "h_wide" : "h_tall", wide ? 92 : 52); }

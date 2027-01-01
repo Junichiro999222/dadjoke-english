@@ -4,7 +4,6 @@ import android.annotation.SuppressLint;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.Outline;
 import android.graphics.PixelFormat;
@@ -67,7 +66,7 @@ class FloatWindow {
         lp.gravity = Gravity.TOP | Gravity.LEFT;
         lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
         lp.setFitInsetsTypes(BARS);
-        lp.setTitle("カエル先生のChatGPT");
+        lp.setTitle("いかちゃんのChatGPT");
     }
 
     boolean isOpen() { return root != null; }
@@ -124,23 +123,23 @@ class FloatWindow {
     private void build() {
         root = new Root(c);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFF3F9B46); bg.setCornerRadius(dp(14));
+        bg.setColor(Ui.CARD); bg.setCornerRadius(dp(20));
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setBackground(bg);
         box.setPadding(dp(2), 0, dp(2), dp(2));
         box.setClipToOutline(true);
         box.setOutlineProvider(new ViewOutlineProvider() {
-            @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(14)); }
+            @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(20)); }
         });
 
         LinearLayout head = new LinearLayout(c);
-        TextView title = label("☰ ChatGPT", 15);
+        TextView title = label("━  ChatGPT", 15);
         title.setGravity(Gravity.CENTER_VERTICAL); title.setPadding(dp(12), 0, 0, 0);
         title.setContentDescription("ここを持って動かす");
         title.setOnTouchListener(new Drag(false));
         head.addView(title, new LinearLayout.LayoutParams(0, dp(42), 1));
-        head.addView(button("ブラウザで開く", v -> browser()), new LinearLayout.LayoutParams(-2, dp(42)));
+        head.addView(tint(button("ブラウザで開く", v -> browser())), new LinearLayout.LayoutParams(-2, dp(42)));
         TextView x = button("✕", v -> close());
         x.setContentDescription("閉じる");
         head.addView(x, new LinearLayout.LayoutParams(dp(48), dp(42)));
@@ -157,7 +156,7 @@ class FloatWindow {
         root.addView(box, new FrameLayout.LayoutParams(-1, -1));
 
         TextView grip = label("◢", 20);
-        grip.setGravity(Gravity.BOTTOM | Gravity.RIGHT); grip.setPadding(0, 0, dp(3), 0); grip.setTextColor(0xFF3F9B46);
+        grip.setGravity(Gravity.BOTTOM | Gravity.RIGHT); grip.setPadding(0, 0, dp(3), 0); grip.setTextColor(0xFF1FA97A);
         grip.setContentDescription("ここを持ってサイズを変える");
         grip.setOnTouchListener(new Drag(true));
         root.addView(grip, new FrameLayout.LayoutParams(dp(36), dp(36), Gravity.BOTTOM | Gravity.RIGHT));
@@ -172,11 +171,13 @@ class FloatWindow {
         Log.i(FrogService.TAG, n + " " + (p[0] + v.getWidth() / 2) + " " + (p[1] + v.getHeight() / 2));
     }
     private TextView label(String t, int size) {
-        TextView v = new TextView(c); v.setText(t); v.setTextSize(size); v.setTextColor(Color.WHITE); return v;
+        TextView v = new TextView(c); v.setText(t); v.setTextSize(size); v.setTextColor(Ui.TEXT); return v;
     }
     private TextView button(String t, View.OnClickListener l) {
         TextView v = label(t, 14); v.setGravity(Gravity.CENTER); v.setPadding(dp(10), 0, dp(10), 0); v.setOnClickListener(l); return v;
     }
+
+    private TextView tint(TextView v) { v.setTextColor(Ui.MINT); return v; }
 
     private void browser() {
         String q = question;
