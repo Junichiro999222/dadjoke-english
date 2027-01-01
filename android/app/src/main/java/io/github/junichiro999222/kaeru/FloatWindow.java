@@ -171,10 +171,10 @@ class FloatWindow {
             if (stale(id)) return;
             if (r.contains("sent")) {
                 asked = SystemClock.elapsedRealtime();
-                ui.postDelayed(() -> { if (web != null) web.evaluateJavascript(Page.COUNT, k -> Log.i(FrogService.TAG, "same chat users=" + k)); }, 2500);
+                ui.postDelayed(() -> { shape(); if (web != null) web.evaluateJavascript(Page.COUNT, k -> Log.i(FrogService.TAG, "same chat users=" + k)); }, 2500);
             } else if (n < 12) ui.postDelayed(() -> send(q, id, n + 1), 300);
             else {
-                Log.w(FrogService.TAG, "send failed");
+                Log.w(FrogService.TAG, "send failed"); shape();
                 waiting = false;
                 c.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("質問", q));
                 Toast.makeText(c, "うまく送れませんでした。質問はコピーしてあるので、貼り付けて送ってね", Toast.LENGTH_LONG).show();
@@ -199,11 +199,12 @@ class FloatWindow {
         if (lost) s = "lost";
         long now = SystemClock.elapsedRealtime();
         boolean work = s.equals("busy") || s.equals("load"), worked = state.equals("busy") || state.equals("load");
-        if (!s.equals(state)) { Log.i(FrogService.TAG, "state " + s); state = s; if (work && worked) return; }
+        if (!s.equals(state)) { Log.i(FrogService.TAG, "state " + s); shape(); if (s.equals("ready") && worked) web.evaluateJavascript(Page.SHOW, k -> Log.i(FrogService.TAG, "answers " + k)); state = s; if (work && worked) return; }
         else if (!work || now - moodAt < 5000) return;
         moodAt = now;
         say(work ? mood.next() : s.equals("lost") ? Mood.LOST : Mood.READY);
     }
+    private void shape() { if (web != null) web.evaluateJavascript(Page.SHAPE, k -> Log.i(FrogService.TAG, "shape " + k)); }
     /** 入りきらない長さなら、横に流して見せる。 */
     private void say(String t) {
         if (slide != null) slide.cancel();

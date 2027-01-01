@@ -43,7 +43,7 @@ settings; capture float; ASK=$(at ask)
 tap "$(at word)"; shot 3-pick
 B=$(at bar); set -- $B; adb shell input swipe $1 $2 $1 $(($2-900)) 400; sleep .5; shot 3b-bar-moved
 set -- $ASK; tap "$1 $(($2-900))"
-wait_log 'open float' || die "float not opened"; wait_log 'loaded ' >/dev/null || die "ChatGPT not loaded"; sleep 12; shot 4-float
+wait_log 'open float' || die "float not opened"; wait_log 'loaded ' >/dev/null || die "ChatGPT not loaded"; shot 4-busy; sleep 12; shot 4-float
 wait_log 'seated' >/dev/null || die "squid did not move into the bar"
 wait_log 'state ready' || echo "::warning::answer did not finish"; shot 4a-ready
 set -- $(at grip); adb shell input swipe $1 $2 $(($1-250)) $(($2-250)) 500; wait_log 'resized' || die "resize not saved"; sleep 1
