@@ -51,11 +51,15 @@ adb shell locksettings clear --old 1234 >/dev/null
 # 長押しで設定
 settings; adb shell input swipe $IKA_AT $IKA_AT 1000; sleep 2
 adb shell dumpsys activity activities | grep -m1 ResumedActivity | grep -q MainActivity || die "long press did not open settings"
+# 日本語の画面も単語ごとに選べる（自分の設定画面で確かめる）
+capture japanese; N=$(wait_log 'panel words=' | sed -E 's/.* ja=([0-9]+).*/\1/'); echo "::notice::japanese words $N"; shot 2g-japanese; [ "${N:-0}" -ge 15 ] || die "japanese not read"
+set -- $(at word); adb shell input swipe $1 $2 $(($1+450)) $(($2+20)) 600; sleep .5; shot 2h-japanese-pick; tap "$(at shut)"
+adb shell input swipe 540 1900 540 500 400; sleep 1; shot 2i-notes
 settings; capture float; ASK=$(at ask)
 tap "$(at word)"; shot 3-pick
 B=$(at bar); set -- $B; adb shell input swipe $1 $2 $1 $(($2-900)) 400; sleep .5; shot 3b-bar-moved
 set -- $ASK; tap "$1 $(($2-900))"
-wait_log 'open float' || die "float not opened"; wait_log 'loaded ' >/dev/null || die "ChatGPT not loaded"; shot 4-busy; sleep 12; shot 4-float
+wait_log 'open float' || die "float not opened"; wait_log 'loaded ' >/dev/null || die "ChatGPT not loaded"; shot 4-busy; shot 4-busy2; sleep 12; shot 4-float
 wait_log 'seated' >/dev/null || die "squid did not move into the bar"
 wait_log 'state ready' || echo "::warning::answer did not finish"; shot 4a-ready
 set -- $(at grip); adb shell input swipe $1 $2 $(($1-250)) $(($2-250)) 500; wait_log 'resized' || die "resize not saved"; sleep 1
@@ -66,13 +70,17 @@ tap "$(at composer)"; wait_log 'keyboard [1-9]' || { shot 4c-keyboard; die "wind
 adb shell input tap $((W/2)) 250; sleep 2
 # 最小化すると細長いタブになり、動かせて、元に戻る
 P=$(at fold); adb logcat -c; tap "$P"; wait_log 'IKA *: folded' || die "did not fold"; sleep 1; shot 5a-folded
-set -- $(at title); adb shell input swipe $1 $2 $(($1+150)) $(($2-500)) 500; sleep 1.5; shot 5b-folded-moved
+set -- $(at close); [ $1 -gt $((W*85/100)) ] && [ $2 -gt $((H*85/100)) ] || die "tab is not at the bottom right ($1 $2)"
+set -- $(at title); adb shell input swipe $1 $2 $(($1-150)) $(($2-500)) 500; sleep 1.5; shot 5b-folded-moved
 P=$(at fold); adb logcat -c; tap "$P"; wait_log 'unfolded' || die "did not unfold"; sleep 1; shot 5c-unfolded
 # 帯の中のいかちゃんから続けて質問しても、✕で閉じてから質問しても、同じ会話に続く
 again() { tap "$(at word)"; tap "$(at ask)"; for _ in 1 2 3 4; do wait_log "same chat users=" && break; done; sleep 2; shot $2; adb logcat -d -s IKA:* | grep -q "same chat users=$1" || die "not the same chat ($2)"; }
 HOME_AT=$IKA_AT; IKA_AT=$(at seat); capture from-bar; shot 6a-over-float; again 2 6b-second
 P=$(at close); adb logcat -c; tap "$P"; wait_log 'home' || die "squid did not come home"; sleep 1; shot 6c-closed
 IKA_AT=$HOME_AT; capture after-close; again 3 6d-third
+# ↻ で新しく始まり、続けて質問できる
+P=$(at again); adb logcat -c; tap "$P"; wait_log 'restart' || die "did not restart"; wait_log 'state ready' || wait_log 'state ready' || die "ChatGPT did not come back"; sleep 1; shot 6e-restarted
+IKA_AT=$(at seat); capture after-restart; again 1 6f-after-restart
 # 歯車で設定
 IKA_AT=$(at seat); capture gear; tap "$(at set)"; sleep 1
 adb shell dumpsys activity activities | grep -m1 ResumedActivity | grep -q MainActivity || die "gear did not open settings"

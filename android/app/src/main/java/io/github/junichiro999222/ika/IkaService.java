@@ -36,9 +36,9 @@ import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.Text;
 import com.google.mlkit.vision.text.TextRecognition;
 import com.google.mlkit.vision.text.TextRecognizer;
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
+import com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions;
 
-/** 画面に浮かぶいかちゃん。タップしたときだけ画面を撮り、端末の中で英語を読み取る。 */
+/** 画面に浮かぶいかちゃん。タップしたときだけ画面を撮り、端末の中で文字を読み取る。 */
 public class IkaService extends AccessibilityService {
     static final String TAG = "IKA";
     static volatile boolean running;
@@ -60,10 +60,15 @@ public class IkaService extends AccessibilityService {
 
     @Override protected void onServiceConnected() {
         wm = getSystemService(WindowManager.class);
-        ocr = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+        ocr = TextRecognition.getClient(new JapaneseTextRecognizerOptions.Builder().build());
         chat = new FloatWindow(this, new FloatWindow.Host() {
             @Override public void capture() { IkaService.this.capture(); }
             @Override public void closed() { swim(false); }
+            @Override public void restart() {
+                if (swim != null) swim.cancel();
+                chat.restart();
+                Toast.makeText(IkaService.this, "いかちゃんを再起動しました", Toast.LENGTH_SHORT).show();
+            }
         });
         prefs().registerOnSharedPreferenceChangeListener(sizes);
         IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF);
@@ -321,13 +326,9 @@ public class IkaService extends AccessibilityService {
         int n = 0;
         for (Text.TextBlock b : result.getTextBlocks()) for (Text.Line l : b.getLines()) {
             n++;
-            for (Text.Element e : l.getElements()) {
-                Rect r = e.getBoundingBox();
-                if (r == null || !e.getText().matches(".*[A-Za-z].*") || (!wide && r.bottom <= top)) continue;
-                view.words.add(new CaptureView.Word(e.getText(), r, n));
-            }
+            for (CaptureView.Word w : Words.of(l, n)) if (wide || w.box.bottom > top) view.words.add(w);
         }
-        if (view.words.isEmpty()) { fail("英語が見つかりませんでした。英語が見えている画面でタップしてね"); return; }
+        if (view.words.isEmpty()) { fail("文字が見つかりませんでした。文字が見えている画面でタップしてね"); return; }
 
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.VERTICAL);
@@ -377,7 +378,8 @@ public class IkaService extends AccessibilityService {
             if (panel == null) return;
             CaptureView.Word w = view.words.get(0);
             for (CaptureView.Word x : view.words) if (x.box.bottom < bar.getTop() || x.box.top > bar.getBottom()) { w = x; break; }
-            Log.i(TAG, "panel words=" + view.words.size());
+            int ja = 0; for (CaptureView.Word x : view.words) if (Words.cjk(x.text)) ja++;
+            Log.i(TAG, "panel words=" + view.words.size() + " ja=" + ja);
             Log.i(TAG, "word " + w.box.centerX() + " " + w.box.centerY());
             logAt("ask", mean); logAt("bar", picked); logAt("set", set); logAt("shut", shut);
         }, 400);

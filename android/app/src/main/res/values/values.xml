@@ -7,5 +7,5 @@
         <item name="android:navigationBarColor">@color/ground</item>
     </style>
     <color name="ground">#075A7D</color>
-    <string name="about">いかちゃんをタップしたときだけ画面を撮り、英語の文字を読み取ります。画面の操作や入力内容は読みません。</string>
+    <string name="about">いかちゃんをタップしたときだけ画面を撮り、文字を読み取ります。画面の操作や入力内容は読みません。</string>
 </resources>

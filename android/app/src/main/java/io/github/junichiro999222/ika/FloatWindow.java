@@ -1,6 +1,5 @@
 package io.github.junichiro999222.ika;
 
-import android.animation.ObjectAnimator;
 import android.annotation.SuppressLint;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
@@ -27,12 +26,13 @@ import android.view.ViewOutlineProvider;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.WindowMetrics;
-import android.view.animation.LinearInterpolator;
+import android.webkit.CookieManager;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
+import android.webkit.WebStorage;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
@@ -46,7 +46,7 @@ import android.widget.Toast;
  * ✕ は隠すだけで中身を残すので、次の質問も同じ会話に続く。
  */
 class FloatWindow {
-    interface Host { void capture(); void closed(); }
+    interface Host { void capture(); void closed(); void restart(); }
 
     private static final int BARS = WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout();
     private static final int HEAD = 42;
@@ -60,9 +60,10 @@ class FloatWindow {
     private Root root;
     private WebView web;
     private LinearLayout head;
-    private TextView fold, title, status, grip;
+    private TextView fold, title, again, close, grip;
+    private WaveText status;
     private ImageView ika;
-    private ObjectAnimator slide;
+    private final Rect back = new Rect();   // 最小化する前の場所
     private boolean open, shown, small, lost;
     private int keyboard, ask;
     private String state = "";
@@ -135,6 +136,23 @@ class FloatWindow {
         host.closed();
     }
 
+    /** ↻。ログイン画面などで真っ白になったときに、ページの記録も消して新しく始める。 */
+    void restart() {
+        Log.i(IkaService.TAG, "restart");
+        Rect keep = new Rect(want);
+        destroy();
+        WebStorage.getInstance().deleteAllData();
+        build();
+        web.clearCache(true);
+        open = true;
+        want.set(keep); apply();
+        asked = 0; waiting = false; lost = false; touched = true; ask++;
+        visible(true);
+        int id = ask;
+        CookieManager.getInstance().removeAllCookies(x -> { if (!stale(id)) web.loadUrl("https://chatgpt.com/"); });
+        logPlaces();
+    }
+
     /** いかちゃんの終了。会話も片付ける。 */
     void destroy() {
         ui.removeCallbacksAndMessages(null);
@@ -204,20 +222,10 @@ class FloatWindow {
         if (!s.equals(state)) { Log.i(IkaService.TAG, "state " + s); shape(); if (s.equals("ready") && worked) { show(); touched = true; } state = s; if (work && worked) return; }
         else if (!work || now - moodAt < 5000) return;
         moodAt = now;
-        say(work ? mood.next() : s.equals("lost") ? Mood.LOST : Mood.READY);
+        status.say(work ? mood.next() : s.equals("lost") ? Mood.LOST : Mood.READY, work);
     }
     private void show() { if (!touched && !small) web.evaluateJavascript(Page.SHOW, k -> Log.i(IkaService.TAG, "show " + k)); }
     private void shape() { if (web != null) web.evaluateJavascript(Page.SHAPE, k -> Log.i(IkaService.TAG, "shape " + k)); }
-    /** 入りきらない長さなら、横に流して見せる。 */
-    private void say(String t) {
-        if (slide != null) slide.cancel();
-        status.setText(t); status.setScrollX(0);
-        int over = Math.round(status.getPaint().measureText(t)) - status.getWidth() + status.getPaddingLeft() + status.getPaddingRight();
-        if (status.getWidth() == 0 || over <= 0) return;
-        slide = ObjectAnimator.ofInt(status, "scrollX", 0, over);
-        slide.setStartDelay(900); slide.setDuration(2800); slide.setInterpolator(new LinearInterpolator());
-        slide.start();
-    }
 
     // ---------- 位置と大きさ ----------
     private int dp(float v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
@@ -237,8 +245,12 @@ class FloatWindow {
         int w = a.width() * Dest.width(c, wide) / 100, h = a.height() * Dest.height(c, wide) / 100;
         int x = reset ? wide ? 0 : (a.width() - w) / 2 : want.left, y = reset ? a.height() - h : want.top;
         want.set(x, y, x + w, y + h);
+        if (small) { back.set(want); corner(); }
         apply();
     }
+
+    /** 最小化したタブは、じゃまにならない右下の角へ。はみ出す分は apply が戻す。 */
+    private void corner() { Rect a = area(); want.offsetTo(a.width(), a.height()); }
 
     /** 画面の中に収める。キーボードが出ているあいだは、その上までよける。 */
     private void apply() {
@@ -250,7 +262,7 @@ class FloatWindow {
         } else {
             lp.width = Math.min(a.width(), want.width());
             lp.height = Math.min(Math.max(dp(130), a.height() - keyboard), Math.min(a.height(), want.height()));
-            title.setVisibility(lp.width < dp(260) ? View.GONE : View.VISIBLE);
+            title.setVisibility(lp.width < dp(290) ? View.GONE : View.VISIBLE);
         }
         lp.x = Math.max(0, Math.min(want.left, a.width() - lp.width));
         lp.y = Math.max(0, Math.min(want.top, a.height() - keyboard - lp.height));
@@ -284,12 +296,12 @@ class FloatWindow {
     /** 帯だけの細長いタブにする／元に戻す。 */
     private void fold(boolean on) {
         small = on;
-        if (on) { want.offsetTo(lp.x, lp.y); focus(false); }
+        if (on) { focus(false); back.set(want); corner(); } else want.set(back);
         fold.setText(on ? "□" : "━");
         fold.setContentDescription(on ? "広げる" : "最小化");
         title.setVisibility(View.VISIBLE);
         title.setPadding(dp(4), 0, dp(on ? 24 : 8), 0);
-        for (View v : new View[]{status, web, grip}) v.setVisibility(on ? View.GONE : View.VISIBLE);
+        for (View v : new View[]{status, again, web, grip}) v.setVisibility(on ? View.GONE : View.VISIBLE);
         apply();
         Log.i(IkaService.TAG, on ? "folded" : "unfolded");
         logPlaces();
@@ -319,16 +331,17 @@ class FloatWindow {
         ika.setImageResource(R.drawable.ika); ika.setContentDescription("いかちゃん：画面の文字を調べる");
         ika.setOnClickListener(v -> host.capture());
         title = label("ChatGPT", 15); title.setGravity(Gravity.CENTER_VERTICAL); title.setPadding(dp(4), 0, dp(8), 0); title.setMaxLines(1);
-        status = label("", 13); status.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT); status.setTextColor(Ui.AQUA);
-        status.setMaxLines(1); status.setHorizontallyScrolling(true);
-        status.setHorizontalFadingEdgeEnabled(true);
-        TextView x = label("✕", 15); x.setGravity(Gravity.CENTER); x.setContentDescription("閉じる");
-        x.setOnClickListener(v -> close());
-        head.addView(fold, new LinearLayout.LayoutParams(dp(44), dp(HEAD)));
+        status = new WaveText(c, 13, Ui.AQUA);
+        again = label("↻", 20); again.setGravity(Gravity.CENTER); again.setContentDescription("いかちゃんを再起動");
+        again.setOnClickListener(v -> host.restart());
+        close = label("✕", 15); close.setGravity(Gravity.CENTER); close.setContentDescription("閉じる");
+        close.setOnClickListener(v -> close());
+        head.addView(fold, new LinearLayout.LayoutParams(dp(40), dp(HEAD)));
         head.addView(ika, new LinearLayout.LayoutParams(ikaSize(), ikaSize()));
         head.addView(title, new LinearLayout.LayoutParams(-2, dp(HEAD)));
         head.addView(status, new LinearLayout.LayoutParams(0, dp(HEAD), 1));
-        head.addView(x, new LinearLayout.LayoutParams(dp(48), dp(HEAD)));
+        head.addView(again, new LinearLayout.LayoutParams(dp(40), dp(HEAD)));
+        head.addView(close, new LinearLayout.LayoutParams(dp(42), dp(HEAD)));
         for (View v : new View[]{fold, ika, title, status}) { Ui.noBackGesture(v); v.setOnTouchListener(new Drag(false)); }
         box.addView(head, new LinearLayout.LayoutParams(-1, dp(HEAD)));
 
@@ -355,7 +368,7 @@ class FloatWindow {
     private void places() {
         if (root == null || !shown) return;
         int[] p = new int[2];
-        View[] v = {fold, ika, title, grip, (View) head.getChildAt(4), web}; String[] n = {"fold", "seat", "title", "grip", "close", "page"};
+        View[] v = {fold, ika, title, grip, close, again, web}; String[] n = {"fold", "seat", "title", "grip", "close", "again", "page"};
         for (int i = 0; i < v.length; i++) {
             v[i].getLocationOnScreen(p);
             Log.i(IkaService.TAG, n[i] + " " + (p[0] + v[i].getWidth() / 2) + " " + (p[1] + v[i].getHeight() / 2));
@@ -409,7 +422,7 @@ class FloatWindow {
             Uri u = r.getUrl();
             String h = u.getHost() == null ? "" : u.getHost();
             if ("accounts.google.com".equals(h)) {
-                Toast.makeText(c, "Googleログインは、この窓ではGoogleに止められています。メールでログインするか、ログインなしで使ってね", Toast.LENGTH_LONG).show();
+                Toast.makeText(c, "この窓からはログインできません。ログインなしで使ってね。画面が白くなったら、上の ↻ で再起動できます", Toast.LENGTH_LONG).show();
                 return true;
             }
             if ("https".equals(u.getScheme()) && (is(h, "chatgpt.com") || is(h, "openai.com") || is(h, "appleid.apple.com") || is(h, "login.microsoftonline.com") || is(h, "login.live.com"))) return false;

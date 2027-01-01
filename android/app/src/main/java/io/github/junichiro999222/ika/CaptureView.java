@@ -78,12 +78,17 @@ class CaptureView extends View {
 
     String text(boolean onlySelected) {
         StringBuilder s = new StringBuilder();
-        int line = -1;
-        for (Word w : words) {
+        int last = -1;
+        for (int i = 0; i < words.size(); i++) {
+            Word w = words.get(i);
             if (onlySelected && !w.on) continue;
-            if (s.length() > 0) s.append(w.line == line || onlySelected ? ' ' : '\n');
+            if (s.length() > 0) {
+                // 日本語どうしが続いているときは、間に空白を入れない
+                boolean joined = last == i - 1 && Words.cjk(s.codePointBefore(s.length())) && Words.cjk(w.text.codePointAt(0));
+                if (!onlySelected && words.get(last).line != w.line) s.append('\n'); else if (!joined) s.append(' ');
+            }
             s.append(w.text);
-            line = w.line;
+            last = i;
         }
         return s.toString();
     }

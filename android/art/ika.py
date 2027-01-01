@@ -1,6 +1,7 @@
-# いかちゃんのドット絵（32x32）。左半分を文字で描き、左右に展開してから、腕の高さを変え、右下の影と非対称の部分を足す。
+# いかちゃん（モンゴウイカ）のドット絵（32x32）。左半分を文字で描き、左右に展開してから、腕の高さを変え、右下の影と非対称の部分を足す。
 from PIL import Image
-P={'.':None,'K':'#14285A','W':'#FFFFFF','L':'#C9F1FF','B':'#7FCBF5','D':'#4A93DC','C':'#3FD6E8','T':'#1FA3CF','P':'#FFECF1','Y':'#FFE14D'}
+# K=輪郭 W=体 L,B=体の影 D=目の光 P=ほお M=胴の茶色 N=胴の影 O=胴の濃い影 S=波模様 G=ひれのふち
+P={'.':None,'K':'#14285A','W':'#FFFFFF','L':'#DDF1FA','B':'#9CCBE6','D':'#4A93DC','P':'#FFECF1','M':'#8F8378','N':'#766A62','O':'#584E4E','S':'#F4EFE2','G':'#C8F4FF'}
 H=[
 "..............KK",
 "............KKWW",
@@ -62,9 +63,35 @@ for y in range(32):
         if r==1 or (d==1 and not eye): s[y][x]='B'
         elif r==2 and (x>16): s[y][x]='L'
         elif d==2 and not eye: s[y][x]='L'
-# 頭のてっぺんの水玉（いかちゃんの目印）と、ほおの色
-for x,y in [(10,5),(11,5),(9,6),(10,6),(11,6),(12,6),(9,7),(10,7),(11,7),(12,7),(10,8),(11,8),(18,3),(19,3),(18,4),(19,4),(19,7),(20,7),(18,8),(19,8),(20,8),(21,8),(19,9),(20,9)]: s[y][x]='C'
-for x,y in [(12,7),(11,8),(19,4),(21,8),(20,9)]: s[y][x]='T'
+# 胴はモンゴウイカ。茶色の地に、短い波模様と白い点。すそに明るいひれのふち
+tone={'W':'M','L':'N','B':'O'}
+for y in range(11):
+    for x in range(7,25):
+        if g[y][x]=='W': s[y][x]=tone[s[y][x]]
+for y in (11,):
+    for x in range(7,25):
+        if g[y][x]=='W': s[y][x]='G' if x<22 else 'B'
+MARK='''
+................
+.......NN.......
+......NNS.......
+.....SNNNSNN....
+....NNNSNNNNS...
+...NSSNNNSSNNN..
+...NNNSNNNNSNNN.
+..SNNNNNSNNNNSN.
+..NNSSNNNSSNNNN.
+..NNNNSNNNNSSNS.
+SNNSSNNNNSNNNNSN
+'''.strip().split('\n')
+for y,r in enumerate(MARK):
+    for i,c in enumerate(r):
+        x=i+8
+        if c=='S' and s[y][x] in 'MNO': s[y][x]='S'
+# 背中のまん中は色が濃い
+for y,x in [(1,15),(1,16),(2,14),(2,15),(3,15),(3,16),(4,16),(5,15),(5,16),(6,16),(7,15),(8,15)]:
+    if s[y][x]=='M': s[y][x]='O'
+    elif s[y][x]=='N': s[y][x]='O'
 for y in (17,):
     s[y][13]='W'; s[y][18]='W'; s[y][12]='K'; s[y][19]='K'
 im=Image.new('RGBA',(32,32),(0,0,0,0))
