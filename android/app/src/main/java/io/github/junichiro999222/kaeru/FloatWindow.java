@@ -347,7 +347,8 @@ class FloatWindow {
         wm.addView(root, lp);
     }
 
-    private final Runnable places = () -> {
+    private final Runnable places = this::places;
+    private void places() {
         if (root == null || !shown) return;
         int[] p = new int[2];
         View[] v = {fold, ika, title, grip, (View) head.getChildAt(4), web}; String[] n = {"fold", "seat", "title", "grip", "close", "page"};
@@ -357,7 +358,7 @@ class FloatWindow {
         }
         Log.i(FrogService.TAG, "window " + lp.width + " " + lp.height + " bottom=" + (lp.y + lp.height));
         Log.i(FrogService.TAG, "composer " + (p[0] + web.getWidth() / 2) + " " + (p[1] + web.getHeight() - dp(44)));
-    };
+    }
     private void logPlaces() { ui.removeCallbacks(places); ui.postDelayed(places, 700); }
 
     private TextView label(String t, int size) {
