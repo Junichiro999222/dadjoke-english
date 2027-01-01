@@ -106,7 +106,9 @@ public class IkaService extends AccessibilityService {
         if (chat != null) chat.destroy();
         closePanel();
         if (ika != null) { wm.removeView(ika); ika = null; }
+        hideBin();
         if (ocr != null) ocr.close();
+        Log.i(TAG, "stopped");
         super.onDestroy();
     }
 
@@ -132,6 +134,7 @@ public class IkaService extends AccessibilityService {
             float x, y; int fx, fy; boolean moved, held;
             final Runnable hold = () -> { held = true; ika.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); settings(); };
             @Override public boolean onTouch(View v, MotionEvent e) {
+                if (v != ika) return true;   // 終了したあとに、残りのドラッグが届くことがある
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
                         x = e.getRawX(); y = e.getRawY(); fx = ikaAt.x; fy = ikaAt.y; moved = held = false;
