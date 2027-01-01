@@ -41,7 +41,7 @@ wait_log 'open share app=false' || die "share not opened"; sleep 2; shot 7-share
 # 横画面
 adb shell input keyevent BACK; adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; settings
 set -- $(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' '); D=$(adb shell wm density | grep -oE '[0-9]+' | tail -1); S=$((56*D/160))
-FROG="$(($2-S/2)) $((($1-S)*55/100+S/2))"
+FROG="$(($2-S/2)) $((($1-S)*30/100+S/2))"
 capture landscape; tap "$(at dest)"; shot 8-wide-pick; tap "$(at word)"; tap "$(at ask)"
 wait_log 'open float' || die "float not opened in landscape"; sleep 14; shot 9-wide-float
 adb logcat -d -b crash | grep -q $PKG && die "app crashed"

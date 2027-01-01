@@ -98,13 +98,13 @@ class FloatWindow {
         return new Rect(0, 0, b.width() - i.left - i.right, b.height() - i.top - i.bottom);
     }
 
-    /** 設定の大きさに合わせる。reset なら、縦画面は下、横画面は右に寄せる。 */
+    /** 設定の大きさに合わせる。reset なら、縦画面は下、横画面は左に寄せる。 */
     void layout(boolean reset) {
         if (root == null) return;
         Rect a = area(); boolean wide = wide();
         lp.width = a.width() * Dest.width(c, wide) / 100;
         lp.height = a.height() * Dest.height(c, wide) / 100;
-        if (reset) { lp.x = wide ? a.width() - lp.width : (a.width() - lp.width) / 2; lp.y = a.height() - lp.height; }
+        if (reset) { lp.x = wide ? 0 : (a.width() - lp.width) / 2; lp.y = a.height() - lp.height; }
         keepInside(a);
         wm.updateViewLayout(root, lp);
     }

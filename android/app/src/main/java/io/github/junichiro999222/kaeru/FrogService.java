@@ -140,7 +140,7 @@ public class FrogService extends AccessibilityService {
     private void place() {
         Rect s = screen();
         frogAt.x = Math.round(prefs().getFloat("x", 1f) * (s.width() - dp(56)));
-        frogAt.y = Math.round(prefs().getFloat("y", .55f) * (s.height() - dp(56)));
+        frogAt.y = Math.round(prefs().getFloat("y", .3f) * (s.height() - dp(56)));
     }
 
     // ---------- 撮影と読み取り ----------
