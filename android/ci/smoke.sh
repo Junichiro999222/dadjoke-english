@@ -76,7 +76,7 @@ set -- $(at close); [ $1 -gt $((W*85/100)) ] && [ $2 -gt $((H*85/100)) ] || die 
 set -- $(at title); adb shell input swipe $1 $2 $(($1-150)) $(($2-500)) 500; sleep 1.5; shot 5b-folded-moved
 P=$(at fold); adb logcat -c; tap "$P"; wait_log 'unfolded' || die "did not unfold"; sleep 1; shot 5c-unfolded
 # 帯の中のいかちゃんから続けて質問しても、✕で閉じてから質問しても、同じ会話に続く
-again() { tap "$(at word)"; tap "$(at ask)"; for _ in 1 2 3 4; do wait_log "same chat users=" && break; done; sleep 2; shot $2; adb logcat -d -s IKA:* | grep -q "same chat users=$1" || die "not the same chat ($2)"; }
+again() { tap "$(at word)"; tap "$(at ask)"; for _ in 1 2 3; do wait_log "same chat users=$1" && break; done; sleep 2; shot $2; adb logcat -d -s IKA:* | grep -q "same chat users=$1" || die "not the same chat ($2)"; }
 HOME_AT=$IKA_AT; IKA_AT=$(at seat); capture from-bar; shot 6a-over-float; again 2 6b-second
 P=$(at close); adb logcat -c; tap "$P"; wait_log 'home' || die "squid did not come home"; sleep 1; shot 6c-closed
 IKA_AT=$HOME_AT; capture after-close; again 3 6d-third

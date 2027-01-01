@@ -38,7 +38,7 @@ final class Page {
     }
 
     /** 送信ボタンを押す。sent=押した、wait=まだ押せない */
-    static final String SEND = "(function(){" + FIND + "var b=d.querySelector('[data-testid=\"send-button\"]')||d.querySelector('#composer-submit-button')||has(/send|submit|送信/i)||bs[bs.length-1];"
+    static final String SEND = "(function(){" + FIND + "var b=d.querySelector('[data-testid=\"send-button\"]')||d.querySelector('#composer-submit-button')||has(/send|submit|送信/i)||bs.filter(function(b){return b.type=='submit'})[0];"
             + "if(!b||b.disabled||b.getAttribute('aria-disabled')=='true')return 'wait';b.click();if(box)box.blur();return 'sent'})()";
 
     /** この会話で送った質問の数（動作確認用） */

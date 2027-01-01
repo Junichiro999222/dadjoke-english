@@ -190,7 +190,7 @@ class FloatWindow {
             if (stale(id)) return;
             if (r.contains("sent")) {
                 asked = SystemClock.elapsedRealtime();
-                ui.postDelayed(() -> { shape(); if (web != null) web.evaluateJavascript(Page.COUNT, k -> Log.i(IkaService.TAG, "same chat users=" + k)); }, 2500);
+                ui.postDelayed(() -> { shape(); count(); }, 2500);
             } else if (n < 12) ui.postDelayed(() -> send(q, id, n + 1), 300);
             else {
                 Log.w(IkaService.TAG, "send failed"); shape();
@@ -219,12 +219,13 @@ class FloatWindow {
         if (s.equals("busy") && !waiting) show();
         long now = SystemClock.elapsedRealtime();
         boolean work = s.equals("busy") || s.equals("load"), worked = state.equals("busy") || state.equals("load");
-        if (!s.equals(state)) { Log.i(IkaService.TAG, "state " + s); shape(); if (s.equals("ready") && worked) { show(); touched = true; } state = s; if (work && worked) return; }
+        if (!s.equals(state)) { Log.i(IkaService.TAG, "state " + s); shape(); if (s.equals("ready") && worked) { show(); count(); touched = true; } state = s; if (work && worked) return; }
         else if (!work || now - moodAt < 5000) return;
         moodAt = now;
         status.say(work ? mood.next() : s.equals("lost") ? Mood.LOST : Mood.READY, work);
     }
     private void show() { if (!touched && !small) web.evaluateJavascript(Page.SHOW, k -> Log.i(IkaService.TAG, "show " + k)); }
+    private void count() { if (web != null) web.evaluateJavascript(Page.COUNT, k -> Log.i(IkaService.TAG, "same chat users=" + k)); }
     private void shape() { if (web != null) web.evaluateJavascript(Page.SHAPE, k -> Log.i(IkaService.TAG, "shape " + k)); }
 
     // ---------- 位置と大きさ ----------
