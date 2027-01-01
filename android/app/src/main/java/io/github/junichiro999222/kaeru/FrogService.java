@@ -225,6 +225,15 @@ public class FrogService extends AccessibilityService {
             startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         });
         low.addView(set, new LinearLayout.LayoutParams(0, dp(50), 1));
+        // バーの下に隠れた単語を選べるように、上下を入れ替える
+        Button flip = button("↕", 0xFF17351D, v -> {
+            FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) bar.getLayoutParams();
+            p.gravity = p.gravity == Gravity.TOP ? Gravity.BOTTOM : Gravity.TOP;
+            bar.setLayoutParams(p);
+            bar.requestApplyInsets();
+        });
+        flip.setContentDescription("操作バーを上下に動かす");
+        low.addView(flip, new LinearLayout.LayoutParams(dp(52), dp(50)));
         low.addView(button("閉じる", 0xFF17351D, v -> closePanel()), new LinearLayout.LayoutParams(0, dp(50), 1));
         bar.addView(low);
 
@@ -234,7 +243,8 @@ public class FrogService extends AccessibilityService {
         panel.addView(bar, new FrameLayout.LayoutParams(-1, -2, wide ? Gravity.TOP : Gravity.BOTTOM));
         bar.setOnApplyWindowInsetsListener((v, in) -> {
             android.graphics.Insets s = in.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-            v.setPadding(dp(12) + s.left, dp(8) + (wide ? s.top : 0), dp(12) + s.right, dp(8) + (wide ? 0 : s.bottom));
+            boolean up = ((FrameLayout.LayoutParams) v.getLayoutParams()).gravity == Gravity.TOP;
+            v.setPadding(dp(12) + s.left, dp(8) + (up ? s.top : 0), dp(12) + s.right, dp(8) + (up ? 0 : s.bottom));
             return in;
         });
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(-1, -1, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -246,9 +256,10 @@ public class FrogService extends AccessibilityService {
         ui.postDelayed(() -> {
             if (panel == null) return;
             CaptureView.Word w = view.words.get(0);
+            for (CaptureView.Word x : view.words) if (x.box.bottom < bar.getTop() || x.box.top > bar.getBottom()) { w = x; break; }
             Log.i(TAG, "panel words=" + view.words.size());
             Log.i(TAG, "word " + w.box.centerX() + " " + w.box.centerY());
-            logAt("ask", row.getChildAt(0)); logAt("dest", dest); logAt("set", set);
+            logAt("ask", row.getChildAt(0)); logAt("dest", dest); logAt("set", set); logAt("flip", flip);
         }, 400);
     }
 

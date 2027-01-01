@@ -44,5 +44,6 @@ set -- $(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' '); D=$
 FROG="$(($2-S/2)) $((($1-S)*30/100+S/2))"
 capture landscape; tap "$(at dest)"; shot 8-wide-pick; tap "$(at word)"; tap "$(at ask)"
 wait_log 'open float' || die "float not opened in landscape"; sleep 14; shot 9-wide-float
+capture flip; tap "$(at flip)"; shot 8b-flipped
 adb logcat -d -b crash | grep -q $PKG && die "app crashed"
 echo "::notice::smoke passed"
