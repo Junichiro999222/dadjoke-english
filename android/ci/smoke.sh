@@ -9,7 +9,7 @@ at() { wait_log "KAERU *: $1 [0-9]" | sed -E "s/.*: $1 ([0-9]+) ([0-9]+).*/\1 \2
 shot() { adb exec-out screencap -p > $OUT/$1.png; }
 tap() { adb shell input tap $1; sleep .6; }
 settings() { adb shell am start -W -a android.settings.SETTINGS >/dev/null; sleep 2; }
-capture() { adb logcat -c; adb shell input tap $FROG; wait_log 'panel words=' || die "no words read ($1)"; wait_log 'set [0-9]' >/dev/null; }
+capture() { adb logcat -c; adb shell input tap $FROG; wait_log 'panel words=' || die "no words read ($1)"; wait_log 'shut [0-9]' >/dev/null; }
 adb shell settings put system user_rotation 0; adb uninstall $PKG >/dev/null 2>&1; adb logcat -c
 adb install -r "$1" || die "install"
 adb shell am start -W -n $PKG/.MainActivity; sleep 2; shot 1-setup
@@ -37,7 +37,7 @@ set -- $ASK; tap "$1 $(($2-900))"
 wait_log 'open float' || die "float not opened"; wait_log 'loaded ' >/dev/null || die "ChatGPT not loaded"; sleep 12; shot 4-float
 set -- $(at grip); adb shell input swipe $1 $2 $(($1-250)) $(($2-250)) 500; wait_log 'resized' || die "resize not saved"
 set -- $(at title); adb shell input swipe $1 $2 $(($1+100)) $(($2-400)) 500; sleep 1; shot 4b-moved
-capture over-float; shot 5-over-float
+capture over-float; shot 5-over-float; tap "$(at shut)"
 dest 1; settings; capture web; tap "$(at word)"; tap "$(at ask)"; wait_log 'open web' || die "browser not opened"; sleep 2; adb shell am force-stop com.android.chrome
 dest 3; settings; capture share; tap "$(at word)"; tap "$(at ask)"; wait_log 'open share app=false' || die "share not opened"; sleep 1; adb shell input keyevent BACK
 dest 0; adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 2; settings

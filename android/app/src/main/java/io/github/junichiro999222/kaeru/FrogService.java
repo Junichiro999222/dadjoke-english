@@ -271,7 +271,8 @@ public class FrogService extends AccessibilityService {
         LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-2, dp(48));
         gap.leftMargin = dp(8);
         bar.addView(mean, gap);
-        bar.addView(Ui.pill(this, "閉じる", false, v -> closePanel()), new LinearLayout.LayoutParams(gap));
+        TextView shut = Ui.pill(this, "閉じる", false, v -> closePanel());
+        bar.addView(shut, new LinearLayout.LayoutParams(gap));
 
         panel = new FrameLayout(this);
         panel.addView(view);
@@ -303,7 +304,7 @@ public class FrogService extends AccessibilityService {
             for (CaptureView.Word x : view.words) if (x.box.bottom < bar.getTop() || x.box.top > bar.getBottom()) { w = x; break; }
             Log.i(TAG, "panel words=" + view.words.size());
             Log.i(TAG, "word " + w.box.centerX() + " " + w.box.centerY());
-            logAt("ask", mean); logAt("bar", picked);
+            logAt("ask", mean); logAt("bar", picked); logAt("shut", shut);
         }, 400);
     }
 
