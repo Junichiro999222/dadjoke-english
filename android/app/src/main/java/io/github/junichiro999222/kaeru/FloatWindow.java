@@ -275,7 +275,7 @@ class FloatWindow {
         int f = on ? lp.flags & ~WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE : lp.flags | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
         if (root == null || f == lp.flags) return;
         lp.flags = f;
-        if (!on) { keyboard = 0; apply(); } else wm.updateViewLayout(root, lp);
+        if (!on) { keyboard = 0; apply(); logPlaces(); } else wm.updateViewLayout(root, lp);
     }
 
     /** 帯だけの細長いタブにする／元に戻す。 */

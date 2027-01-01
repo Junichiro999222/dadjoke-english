@@ -4,7 +4,8 @@ set -u
 # 仮想端末が返事をしなくなっても、テスト全体が止まらないようにする
 adb() { timeout -k 5 90 "$(type -P adb)" "$@" </dev/null; local r=$?; [ $r = 124 ] && echo "::warning::adb timed out: $*" >&2; return $r; }
 PKG=io.github.junichiro999222.kaeru; OUT=shots; mkdir -p $OUT
-trap 'adb logcat -d > $OUT/logcat.txt' EXIT
+$(type -P adb) logcat -s 'KAERU:*' > $OUT/kaeru.txt 2>/dev/null </dev/null & LOG=$!
+trap 'adb logcat -d > $OUT/logcat.txt; kill $LOG' EXIT
 die() { echo "::error::$1"; adb exec-out screencap -p > $OUT/fail.png; adb logcat -d | grep -E 'KAERU|AndroidRuntime' | tail -25 | sed 's/^/::error::/'; exit 1; }
 wait_log() { for _ in $(seq 40); do L=$(adb logcat -d -s KAERU:* | grep -E "$1" | tail -1); [ -n "$L" ] && { echo "$L"; return 0; }; sleep .5; done; return 1; }
 at() { wait_log "KAERU *: $1 [0-9]" | sed -E "s/.*: $1 ([0-9]+) ([0-9]+).*/\1 \2/"; }
