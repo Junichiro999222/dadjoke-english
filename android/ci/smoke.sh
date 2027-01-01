@@ -2,8 +2,14 @@
 # 仮想Androidで、いかちゃんのタップからAIを開くところまでを確かめる。
 set -u
 # 仮想端末が返事をしなくなっても、テスト全体が止まらないようにする
-adb() { timeout -k 5 90 "$(type -P adb)" "$@" </dev/null; local r=$?; [ $r = 124 ] && echo "::warning::adb timed out: $*" >&2; return $r; }
-PKG=io.github.junichiro999222.kaeru; CODE=io.github.junichiro999222.ika; OUT=shots; mkdir -p $OUT
+# 固まったら shots/frozen を残して終える（ワークフローが新しい仮想端末でやり直す）
+adb() {
+  local t=40; [ "$1" = install ] && t=120
+  timeout -k 5 $t "$(type -P adb)" "$@" </dev/null; local r=$?
+  if [ $r = 124 ] || [ $r = 137 ]; then touch shots/frozen; echo "::warning::emulator froze: adb $*" >&2; trap - EXIT; kill $$; exit 1; fi
+  return $r
+}
+PKG=io.github.junichiro999222.kaeru; CODE=io.github.junichiro999222.ika; OUT=shots; mkdir -p $OUT; rm -f $OUT/frozen
 $(type -P adb) logcat -s 'IKA:*' > $OUT/ika.txt 2>/dev/null </dev/null & LOG=$!
 trap 'adb logcat -d > $OUT/logcat.txt; kill $LOG' EXIT
 die() { echo "::error::$1"; adb exec-out screencap -p > $OUT/fail.png; adb logcat -d | grep -E 'IKA|AndroidRuntime' | tail -25 | sed 's/^/::error::/'; exit 1; }

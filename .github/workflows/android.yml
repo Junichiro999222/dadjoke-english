@@ -37,6 +37,22 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Smoke test
+        id: smoke
+        continue-on-error: true
+        timeout-minutes: 14
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          # 仮想端末のGoogle Play開発者サービスが自動更新されると、利用中のアプリも終了させられる。その場合だけ1回やり直す
+          script: android/ci/smoke.sh ika.apk || { grep -q 'in dying proc com.google.android.gms' shots/logcat.txt && echo '::notice::retry after Play services update' && android/ci/smoke.sh ika.apk; }
+      - name: Retry only if the emulator froze
+        if: steps.smoke.outcome == 'failure'
+        run: test -e shots/frozen
+      - name: Smoke test again
+        if: steps.smoke.outcome == 'failure'
         timeout-minutes: 14
         uses: reactivecircus/android-emulator-runner@v2
         with:
