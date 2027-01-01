@@ -1,0 +1,19 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'io.github.junichiro999222.kaeru'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'io.github.junichiro999222.kaeru'
+        minSdk 30
+        targetSdk 35
+        versionCode 1
+        versionName '0.1.0'
+        ndk { abiFilters 'arm64-v8a', 'x86_64' }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.browser:browser:1.8.0'
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
+}
