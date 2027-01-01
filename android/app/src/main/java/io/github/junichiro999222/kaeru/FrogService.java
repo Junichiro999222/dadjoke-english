@@ -325,7 +325,7 @@ public class FrogService extends AccessibilityService {
             float y, from;
             @Override public boolean onTouch(View v, MotionEvent e) {
                 if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { y = e.getRawY(); from = v.getTranslationY(); }
-                else if (e.getActionMasked() == MotionEvent.ACTION_MOVE) {
+                else if (e.getActionMasked() == MotionEvent.ACTION_MOVE || e.getActionMasked() == MotionEvent.ACTION_UP) {
                     float low = at.topMargin - v.getTop(), high = panel == null ? low : panel.getHeight() - at.bottomMargin - v.getBottom();
                     v.setTranslationY(Math.max(low, Math.min(high, from + e.getRawY() - y)));
                 }
