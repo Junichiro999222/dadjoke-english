@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         カエル先生 - 動画で英語
 // @namespace    https://github.com/Junichiro999222/dadjoke-english
-// @version      0.1.0
+// @version      0.1.1
 // @description  YouTubeの上に浮かぶカエルに、今のセリフの意味やダジャレのオチを聞ける
 // @match        https://m.youtube.com/*
 // @match        https://www.youtube.com/*
@@ -154,12 +154,12 @@ header button{min-width:44px;height:40px;border:0;background:none;color:#fff;fon
 #log,#list,#set{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:10px 12px}
 .msg{margin:0 0 10px;padding:8px 12px;border-radius:12px;background:#fff;white-space:pre-wrap;overflow-wrap:anywhere}
 .me{background:#cfe9a8;margin-left:15%}.err{background:#ffe1dc;color:#7c1c0c}
-.mini{display:inline-block;margin:6px 8px 0 0;padding:6px 12px;border:1px solid #3f9b46;border-radius:8px;background:#fff;color:#23682a;text-decoration:none;font-size:13px}
+.ai .mini{display:block}.mini{display:inline-block;margin:6px 8px 0 0;padding:6px 12px;border:1px solid #3f9b46;border-radius:8px;background:#fff;color:#23682a;text-decoration:none;font-size:13px}
 #quick{display:flex;gap:6px;padding:6px 8px}
 #quick button{flex:1;min-height:42px;border:0;border-radius:10px;background:#3f9b46;color:#fff;font-weight:bold;padding:0 4px}
 form{display:flex;gap:6px;padding:0 8px 8px}
 input,select{width:100%;min-width:0;height:44px;padding:0 10px;font-size:16px;border:1px solid #7bb26f;border-radius:10px;background:#fff;color:#17351d}
-form button,.go{height:44px;padding:0 14px;border:0;border-radius:10px;background:#17351d;color:#fff;font-weight:bold}
+form button{flex:none}form button,.go{white-space:nowrap;height:44px;padding:0 14px;border:0;border-radius:10px;background:#17351d;color:#fff;font-weight:bold}
 button:disabled{opacity:.5}label{display:block;margin:10px 0 4px;font-weight:bold}p{margin:6px 0}`;
 const face = h('svg', { svg: 1, viewBox: '0 0 60 60' },
   g('ellipse', { cx: 30, cy: 36, rx: 27, ry: 21, fill: '#5cc15a' }), g('circle', { cx: 16, cy: 16, r: 11, fill: '#5cc15a' }), g('circle', { cx: 44, cy: 16, r: 11, fill: '#5cc15a' }),
