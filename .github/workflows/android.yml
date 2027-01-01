@@ -47,7 +47,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           # 仮想端末のGoogle Play開発者サービスが自動更新されると、いかちゃんも止められる。その場合だけ1回やり直す
-          script: android/ci/smoke.sh ika.apk || { grep -qE 'IKA .*stopped' shots/ika.txt && echo '::notice::retry after the system restarted the service' && android/ci/smoke.sh ika.apk; }
+          script: android/ci/smoke.sh ika.apk || { grep -qE 'IKA .*stopped|kaeru.*in dying proc com.google.android.gms' shots/ika.txt shots/logcat.txt && echo '::notice::retry after the system restarted the service' && android/ci/smoke.sh ika.apk; }
       - name: Retry only if the emulator froze
         if: steps.smoke.outcome == 'failure'
         run: test -e shots/frozen
@@ -61,7 +61,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           # 仮想端末のGoogle Play開発者サービスが自動更新されると、いかちゃんも止められる。その場合だけ1回やり直す
-          script: android/ci/smoke.sh ika.apk || { grep -qE 'IKA .*stopped' shots/ika.txt && echo '::notice::retry after the system restarted the service' && android/ci/smoke.sh ika.apk; }
+          script: android/ci/smoke.sh ika.apk || { grep -qE 'IKA .*stopped|kaeru.*in dying proc com.google.android.gms' shots/ika.txt shots/logcat.txt && echo '::notice::retry after the system restarted the service' && android/ci/smoke.sh ika.apk; }
       - name: Keep test screens
         if: always()
         run: |
