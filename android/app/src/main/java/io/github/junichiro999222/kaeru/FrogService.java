@@ -43,9 +43,9 @@ public class FrogService extends AccessibilityService {
     static volatile boolean running;
 
     private static final String[][] ASKS = {
-            {"意味", "選んだ部分の意味を教えて。自然な日本語訳と、この場面でのニュアンスも。"},
-            {"オチ解説", "ジョークやダジャレなら、何と何が掛かっているのか、どこが面白いのかを説明して。"},
-            {"例文", "選んだ部分の使い方を、やさしい例文3つと日本語訳で教えて。"},
+            {"意味", "意味と、この場面でのニュアンスは？"},
+            {"オチ解説", "ジョークのオチを説明して。何と何が掛かっているの？"},
+            {"例文", "やさしい例文を3つ、訳つきで教えて。"},
     };
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -278,17 +278,20 @@ public class FrogService extends AccessibilityService {
         String picked = view.text(true), all = view.text(false);
         if (picked.isEmpty()) { Toast.makeText(this, "先に単語をタップして選んでね", Toast.LENGTH_SHORT).show(); return; }
         long now = SystemClock.elapsedRealtime();
-        StringBuilder q = new StringBuilder("動画で英語を勉強している日本人です。").append(what)
-                .append("\n答えは日本語で、スマホで読めるように短く。文字は画面からの自動読み取りなので、誤字は推測して直してください。\n\n選んだ部分:\n").append(picked)
-                .append("\n\n画面にあった英語:\n").append(cut(all, 900));
-        if (!before.isEmpty() && now - beforeTime < 120_000 && !before.equals(picked)) q.append("\n\n少し前に調べたセリフ:\n").append(cut(before, 300));
+        // 小さい窓で答えがすぐ見えるよう、短く。選んだ言葉を先頭に置く
+        StringBuilder q = new StringBuilder("「").append(picked).append("」\n").append(what)
+                .append("日本語で短く。（動画で英語を勉強中。文字は自動読み取りなので誤字は推測して）");
+        if (!all.equals(picked)) q.append("\n画面の英語: ").append(cut(all.replace('\n', ' '), 500));
+        if (!before.isEmpty() && now - beforeTime < 120_000 && !before.equals(picked)) q.append("\n少し前のセリフ: ").append(cut(before, 200));
         before = picked; beforeTime = now;
 
         int dest = Dest.get(this);
         if (dest == Dest.FLOAT) {
             getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("質問", q));
             closePanel();
+            boolean first = !chat.isOpen();
             chat.open(q.toString(), AskActivity.url(q.toString()));
+            if (first) { wm.removeView(frog); wm.addView(frog, frogAt); }   // カエルを窓より手前に
             return;
         }
         chat.close();

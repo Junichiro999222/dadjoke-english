@@ -20,13 +20,15 @@ FROG=$(at frog); [ -n "$FROG" ] || die "frog did not appear"
 settings; capture float; ASK=$(at ask)
 tap "$(at word)"; shot 2-pick; tap "$ASK"
 wait_log 'open float' || die "float not opened"
-wait_log 'loaded ' | sed 's/^/::notice::/'; sleep 8; shot 3-float
+wait_log 'loaded ' | sed 's/^/::notice::/'; sleep 12; shot 3-float
 adb logcat -d -s KAERU:* | grep -E 'http |neterr|loaded' | sort | uniq -c | head -5 | sed 's/^/::notice::/'
 T=$(at title); G=$(at grip); P=$(at page)
 set -- $G; adb shell input swipe $1 $2 $(($1-250)) $(($2-250)) 500
 wait_log 'resized' | sed 's/^/::notice::/' || die "resize"; [ -n "$(wait_log 'resized')" ] || die "resize not saved"; sleep 1
 set -- $T; adb shell input swipe $1 $2 $(($1+100)) $(($2-600)) 500; sleep 1; shot 4-moved
 # 窓を開いたままでもカエルが使え、撮った画面に窓が写り込まない
+set -- $(adb shell dumpsys window windows | tr -d '\r' | sed -n '/カエル先生のChatGPT/,/mFrame/p' | grep -m1 -oE ' frame=\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | grep -oE '[0-9]+')
+if [ $# = 4 ]; then adb shell input tap $((($1+$3)/2)) $(($4-160)); sleep 3; adb shell dumpsys input_method | grep -q 'mInputShown=true' && echo "::notice::keyboard shown" || echo "::warning::keyboard not shown"; shot 4b-keyboard; adb shell input keyevent BACK; sleep 1; else echo "::warning::float frame not found"; fi
 capture over-float; shot 5-over-float
 tap "$(at set)"; sleep 1; shot 6-settings
 adb shell dumpsys activity activities | grep -m1 ResumedActivity | grep -q MainActivity || die "settings not opened"
@@ -41,6 +43,6 @@ adb shell input keyevent BACK; adb shell settings put system accelerometer_rotat
 set -- $(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' '); D=$(adb shell wm density | grep -oE '[0-9]+' | tail -1); S=$((56*D/160))
 FROG="$(($2-S/2)) $((($1-S)*55/100+S/2))"
 capture landscape; tap "$(at dest)"; shot 8-wide-pick; tap "$(at word)"; tap "$(at ask)"
-wait_log 'open float' || die "float not opened in landscape"; sleep 6; shot 9-wide-float
+wait_log 'open float' || die "float not opened in landscape"; sleep 14; shot 9-wide-float
 adb logcat -d -b crash | grep -q $PKG && die "app crashed"
 echo "::notice::smoke passed"
