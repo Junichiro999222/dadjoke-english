@@ -42,11 +42,15 @@ public class MainActivity extends Activity {
         page.addView(top);
 
         setup = card(page, "はじめに");
-        add(setup, Ui.pill(this, "① アプリ情報を開く", true, v -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())))));
+        // 「︙」の「制限付き設定を許可」は、ユーザー補助で一度止められたあとにしか出てこない（Android 13以降）
+        View.OnClickListener access = v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+        add(setup, Ui.pill(this, "① ユーザー補助を開く", true, access));
+        setup.addView(step("うすい文字の「いかちゃん」を押す。「拒否されました」と出たら「閉じる」でOK"));
+        add(setup, Ui.pill(this, "② アプリ情報を開く", true, v -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())))));
         setup.addView(step("右上の ︙ から「制限付き設定を許可」を選ぶ"));
-        add(setup, Ui.pill(this, "② ユーザー補助を開く", true, v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
+        add(setup, Ui.pill(this, "③ もう一度ユーザー補助を開く", true, access));
         setup.addView(step("「いかちゃん」をオンにする"));
-        TextView tip = Ui.text(this, "①の ︙ や項目が見つからないときは、先に②でオンにしようとしてみてください。「制限付き設定」と止められたあと、①に出てきます。", 13, Ui.SOFT);
+        TextView tip = Ui.text(this, "①は必ず先に。一度止められないと、②の ︙ は出てきません。①でそのままオンにできたら、②と③はいりません。", 13, Ui.SOFT);
         tip.setPadding(0, dp(14), 0, 0);
         setup.addView(tip);
 
