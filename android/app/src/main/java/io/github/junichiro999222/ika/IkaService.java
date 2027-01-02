@@ -398,11 +398,18 @@ public class IkaService extends AccessibilityService {
         LinearLayout row = new LinearLayout(this);
         TextView mean = Ui.pill(this, "意味", true, v -> ask(view));
         mean.setTextSize(19);
+        mean.setPadding(0, 0, 0, 0);
+        TextView talk = Ui.pill(this, "チャットをひらく", false, v -> openChat(null));
+        talk.setPadding(dp(8), 0, dp(8), 0);
+        talk.setAutoSizeTextTypeUniformWithConfiguration(10, 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP);   // 文字を大きくしている端末でも切れないように
         View set = Ui.icon(this, R.drawable.gear, "設定", v -> { closePanel(); settings(); });
         View shut = Ui.icon(this, R.drawable.cross, "閉じる", v -> closePanel());
-        row.addView(mean, new LinearLayout.LayoutParams(0, dp(52), 8));
-        row.addView(set, new LinearLayout.LayoutParams(0, dp(52), 1));
-        row.addView(shut, new LinearLayout.LayoutParams(0, dp(52), 1));
+        row.addView(mean, new LinearLayout.LayoutParams(0, dp(52), 5));
+        LinearLayout.LayoutParams right = new LinearLayout.LayoutParams(0, dp(52), 6);
+        right.leftMargin = dp(8);
+        row.addView(talk, right);
+        row.addView(set, new LinearLayout.LayoutParams(dp(40), dp(52)));
+        row.addView(shut, new LinearLayout.LayoutParams(dp(40), dp(52)));
         bar.addView(row, new LinearLayout.LayoutParams(-1, -2));
 
         panel = new FrameLayout(this);
@@ -436,7 +443,7 @@ public class IkaService extends AccessibilityService {
             int ja = 0; for (CaptureView.Word x : view.words) if (Words.cjk(x.text)) ja++;
             Log.i(TAG, "panel words=" + view.words.size() + " ja=" + ja);
             Log.i(TAG, "word " + w.box.centerX() + " " + w.box.centerY());
-            logAt("ask", mean); logAt("bar", picked); logAt("set", set); logAt("shut", shut);
+            logAt("ask", mean); logAt("talk", talk); logAt("bar", picked); logAt("set", set); logAt("shut", shut);
         }, 400);
     }
 
@@ -458,9 +465,14 @@ public class IkaService extends AccessibilityService {
         // 小さい窓で答えがすぐ見えるよう、短く。選んだ言葉を先頭に置く
         StringBuilder q = new StringBuilder("「").append(picked).append("」\n").append(ASK);
         if (!all.equals(picked)) q.append("\n画面の文字: ").append(cut(all.replace('\n', ' '), 500));
+        openChat(q.toString());
+    }
+
+    /** 窓を開いて、いかちゃんを帯へ泳がせる。q が null なら、質問は送らずに開くだけ。 */
+    private void openChat(String q) {
         boolean out = !chat.isOpen();
         closePanel();
-        chat.open(q.toString());
+        chat.open(q);
         if (!out || ika == null) return;
         wm.removeView(ika); wm.addView(ika, ikaAt);   // 泳ぐあいだ、窓より手前に
         ika.setVisibility(View.VISIBLE);

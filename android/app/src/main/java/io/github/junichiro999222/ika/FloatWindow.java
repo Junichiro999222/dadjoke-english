@@ -110,7 +110,7 @@ class FloatWindow {
         if (shown) ui.post(tick);
     }
 
-    /** 質問する。会話が残っていれば続きに、なければ新しく。 */
+    /** 質問する。会話が残っていれば続きに、なければ新しく。q が null なら、質問せずに開くだけ。 */
     void open(String q) {
         boolean first = root == null, was = open;
         if (first) build();
@@ -118,10 +118,15 @@ class FloatWindow {
         if (!was) { web.onResume(); layout(true); }
         if (small) fold(false);
         visible(true);
-        asked = SystemClock.elapsedRealtime(); waiting = true; lost = touched = false;
-        ask++;
-        ui.removeCallbacks(tick); ui.post(tick);
-        if (first) fresh(q); else type(q, ask, 0);
+        if (q != null) {
+            asked = SystemClock.elapsedRealtime(); waiting = true; lost = touched = false;
+            ask++;
+            ui.removeCallbacks(tick); ui.post(tick);
+            if (first) fresh(q); else type(q, ask, 0);
+        } else {
+            if (first) { waiting = lost = false; touched = true; web.loadUrl("https://chatgpt.com/"); }
+            Log.i(IkaService.TAG, "chat only");
+        }
         Log.i(IkaService.TAG, "open float");
         logPlaces();
     }

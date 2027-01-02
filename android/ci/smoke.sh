@@ -82,7 +82,11 @@ P=$(at fold); adb logcat -c; tap "$P"; wait_log 'unfolded' || die "did not unfol
 again() { tap "$(at word)"; tap "$(at ask)"; for _ in 1 2 3; do wait_log "same chat users=$1" && break; done; sleep 2; shot $2; adb logcat -d -s IKA:* | grep -q "same chat users=$1" || die "not the same chat ($2)"; }
 HOME_AT=$IKA_AT; IKA_AT=$(at seat); capture from-bar; shot 6a-over-float; again 2 6b-second
 P=$(at close); adb logcat -c; tap "$P"; wait_log 'home' || die "squid did not come home"; sleep 1; shot 6c-closed
-IKA_AT=$HOME_AT; capture after-close; again 3 6d-third
+# 「チャットをひらく」は、何も選ばなくても開き、質問を送らず、前の会話が残っている
+IKA_AT=$HOME_AT; capture chat-only; tap "$(at talk)"; wait_log 'chat only' || die "chat did not open alone"; wait_log 'seated' >/dev/null || die "squid did not move into the bar (chat only)"; sleep 4; shot 6c2-chat-only
+adb logcat -d -s IKA:* | grep -q 'state busy' && die "chat only sent a question"
+P=$(at close); adb logcat -c; tap "$P"; wait_log 'home' || die "squid did not come home"; sleep 1
+capture after-close; again 3 6d-third
 # ↻ で新しく始まり、続けて質問できる
 P=$(at again); adb logcat -c; tap "$P"; wait_log 'restart' || die "did not restart"; wait_log 'state ready' || wait_log 'state ready' || die "ChatGPT did not come back"; sleep 1; shot 6e-restarted
 IKA_AT=$(at seat); capture after-restart; again 1 6f-after-restart
@@ -93,6 +97,12 @@ adb shell settings put system accelerometer_rotation 0; adb shell settings put s
 adb logcat -c; adb shell settings put secure enabled_accessibility_services '""'; sleep 1; adb shell settings put secure enabled_accessibility_services $PKG/$CODE.IkaService
 IKA_AT=$(at squid); capture landscape; tap "$(at word)"; shot 7a-wide-pick; tap "$(at ask)"
 wait_log 'open float' || die "float not opened in landscape"; sleep 12; shot 7b-wide-float
+# はじめて開くときも、質問なしで ChatGPT が出て、そのあと質問できる
+adb shell settings put system user_rotation 0; sleep 2; settings
+adb logcat -c; adb shell settings put secure enabled_accessibility_services '""'; sleep 1; adb shell settings put secure enabled_accessibility_services $PKG/$CODE.IkaService
+IKA_AT=$(at squid); capture chat-first; shot 8a-buttons; tap "$(at talk)"; wait_log 'chat only' || die "chat did not open alone (first)"
+wait_log 'state ready' || wait_log 'state ready' || die "ChatGPT did not load (chat only)"; sleep 2; shot 8b-chat-first
+IKA_AT=$(at seat); capture chat-first-ask; again 1 8c-first-ask
 adb logcat -d -b crash | grep -q $PKG && die "app crashed"
 adb logcat -d -b events | grep am_anr | grep -q $PKG && die "app froze"
 echo "::notice::smoke passed"
