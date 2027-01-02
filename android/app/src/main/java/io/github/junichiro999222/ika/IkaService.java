@@ -23,6 +23,7 @@ import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.VelocityTracker;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
@@ -56,7 +57,7 @@ public class IkaService extends AccessibilityService {
     private TextView bin;
     private Bitmap shot;
     private boolean busy;
-    private ValueAnimator swim;
+    private ValueAnimator swim, glide;
 
     @Override protected void onServiceConnected() {
         wm = getSystemService(WindowManager.class);
@@ -92,6 +93,7 @@ public class IkaService extends AccessibilityService {
     @Override public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
         closePanel();
+        stopGlide();
         if (swim != null) swim.cancel();
         if (chat != null) chat.layout(true);
         if (ika != null) { place(); wm.updateViewLayout(ika, ikaAt); }
@@ -102,6 +104,7 @@ public class IkaService extends AccessibilityService {
         running = false;
         ui.removeCallbacksAndMessages(null);
         prefs().unregisterOnSharedPreferenceChangeListener(sizes);
+        stopGlide();
         if (swim != null) swim.cancel();
         if (chat != null) chat.destroy();
         closePanel();
@@ -113,7 +116,7 @@ public class IkaService extends AccessibilityService {
     }
 
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
-    /** ドット絵がにじまないよう、32ドットの整数倍にする。 */
+    /** ドット絵がにじまないよう、36ドットの整数倍にする。 */
     private int side() { return Math.max(1, Math.round(dp(68) / 36f)) * 36; }
     private Rect screen() { return wm.getMaximumWindowMetrics().getBounds(); }
     private SharedPreferences prefs() { return Dest.prefs(this); }
@@ -131,12 +134,18 @@ public class IkaService extends AccessibilityService {
         Ui.noBackGesture(ika);
         ika.setOnClickListener(v -> capture());
         ika.setOnTouchListener(new View.OnTouchListener() {
-            float x, y; int fx, fy; boolean moved, held;
+            float x, y; int fx, fy; boolean moved, held; VelocityTracker speed;
+            /** いかちゃんと一緒に窓も動くので、画面上の位置で速さを測る。 */
+            void track(MotionEvent e) { MotionEvent r = MotionEvent.obtain(e); r.offsetLocation(e.getRawX() - e.getX(), e.getRawY() - e.getY()); speed.addMovement(r); r.recycle(); }
             final Runnable hold = () -> { held = true; ika.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); settings(); };
             @Override public boolean onTouch(View v, MotionEvent e) {
                 if (v != ika) return true;   // 終了したあとに、残りのドラッグが届くことがある
+                if (speed == null) speed = VelocityTracker.obtain();
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) speed.clear();
+                track(e);
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
+                        if (glide != null) { stopGlide(); save(ikaAt.x, ikaAt.y); }   // 泳いでいる途中でつかまえた
                         x = e.getRawX(); y = e.getRawY(); fx = ikaAt.x; fy = ikaAt.y; moved = held = false;
                         ui.postDelayed(hold, 550); break;
                     case MotionEvent.ACTION_MOVE:
@@ -158,9 +167,8 @@ public class IkaService extends AccessibilityService {
                                 ui.post(() -> Dest.setOff(IkaService.this, true));
                                 break;
                             }
-                            Rect s = screen();
-                            prefs().edit().putFloat("x", unit(ikaAt.x, s.width())).putFloat("y", unit(ikaAt.y, s.height())).apply();
-                            place(); wm.updateViewLayout(ika, ikaAt);
+                            speed.computeCurrentVelocity(1000);
+                            glide(speed.getXVelocity(), speed.getYVelocity());
                         } else if (!held) v.performClick();
                         break;
                     case MotionEvent.ACTION_CANCEL:
@@ -179,6 +187,7 @@ public class IkaService extends AccessibilityService {
     /** 窓が開いたら帯の席へ、閉じたら元の場所へ泳ぐ。 */
     private void swim(boolean in) {
         if (ika == null) return;
+        stopGlide();
         if (swim != null) swim.cancel();
         int half = side() / 2;
         int[] seat = chat.seat();
@@ -210,6 +219,42 @@ public class IkaService extends AccessibilityService {
         swim.start();
     }
 
+    private static final int GLIDE = 700;
+    /** 離したときの勢いで、少しだけすーっと進んで止まる。速さは px/秒。画面の端では止まる。 */
+    private void glide(float vx, float vy) {
+        // だんだん遅くなる動き 1-(1-t)^3 の出だしの速さが、指の速さと同じになる距離
+        float dx = vx * GLIDE / 3000f, dy = vy * GLIDE / 3000f, far = (float) Math.hypot(dx, dy);
+        if (far > dp(180)) { dx *= dp(180) / far; dy *= dp(180) / far; }
+        else if (far < dp(6)) dx = dy = 0;
+        int x0 = ikaAt.x, y0 = ikaAt.y;
+        save(x0 + Math.round(dx), y0 + Math.round(dy));
+        place();   // 止まる場所（画面の中）
+        int x1 = ikaAt.x, y1 = ikaAt.y;
+        if (Math.hypot(x1 - x0, y1 - y0) < dp(6)) { wm.updateViewLayout(ika, ikaAt); rest(); return; }
+        ikaAt.x = x0; ikaAt.y = y0;
+        ValueAnimator g = ValueAnimator.ofFloat(0, 1);
+        glide = g;
+        g.setDuration(GLIDE);
+        g.setInterpolator(t -> 1 - (1 - t) * (1 - t) * (1 - t));
+        g.addUpdateListener(a -> {
+            if (ika == null || glide != g) return;
+            float t = (float) a.getAnimatedValue();
+            ikaAt.x = Math.round(x0 + (x1 - x0) * t); ikaAt.y = Math.round(y0 + (y1 - y0) * t);
+            wm.updateViewLayout(ika, ikaAt);
+        });
+        g.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator a) { if (glide == g) { glide = null; rest(); } }
+        });
+        Log.i(TAG, "glide from " + (x0 + side() / 2) + " " + (y0 + side() / 2));
+        g.start();
+    }
+    private void rest() { Log.i(TAG, "rest " + (ikaAt.x + side() / 2) + " " + (ikaAt.y + side() / 2)); }
+    private void stopGlide() { ValueAnimator g = glide; glide = null; if (g != null) g.cancel(); }
+    private void save(int x, int y) {
+        Rect s = screen();
+        prefs().edit().putFloat("x", unit(x, s.width())).putFloat("y", unit(y, s.height())).apply();
+    }
+
     private float unit(int v, int total) { return Math.max(0f, Math.min(1f, v / (float) Math.max(1, total - side()))); }
     private void place() {
         Rect s = screen();
@@ -221,6 +266,7 @@ public class IkaService extends AccessibilityService {
 
     /** 終了。画面から全部消す。ユーザー補助はオンのままなので、アプリを開けばすぐ戻せる。 */
     private void quit() {
+        stopGlide();
         if (swim != null) swim.cancel();
         hideBin(); closePanel(); chat.destroy();
         ui.removeCallbacksAndMessages(null);

@@ -41,7 +41,10 @@ adb shell am force-stop com.android.settings; settings; shot 1c-squid
 set -- $(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' '); D=$(adb shell wm density | grep -oE '[0-9]+' | tail -1); W=$1; H=$2; S=$((56*D/160))
 adb logcat -c; (adb shell input swipe $IKA_AT $((W/2)) $((H/2)) 2500) & sleep 1.5; shot 2a-drag; wait $!; sleep 1
 adb logcat -d -s IKA:* | grep -q quit && die "quit without reaching the bin"
-set -- $((W/2)) $((H/2)); (adb shell input swipe $1 $2 $((W/2)) $((H-110*D/160)) 1500) & sleep 1.2; shot 2b-bin; wait $!
+# はらうと、指を離した場所より先まで進んで止まる
+set -- $(at rest); [ -n "${2:-}" ] || die "squid did not rest"; X=$1; adb logcat -c; adb shell input swipe $1 $2 $(($1+150)) $2 100
+wait_log 'glide from' || die "did not glide"; set -- $(at rest); echo "::notice::glided to $1 from finger $((X+150))"; [ "$1" -gt $((X+200)) ] && [ "$1" -lt $W ] || die "glide distance"; shot 2a2-glided
+(adb shell input swipe $1 $2 $((W/2)) $((H-110*D/160)) 1500) & sleep 1.2; shot 2b-bin; wait $!
 wait_log 'quit' || die "drop on bin did not quit"; shot 2c-gone
 adb shell am start -W -n $PKG/$CODE.MainActivity >/dev/null; IKA_AT=$(at squid); [ -n "$IKA_AT" ] || die "squid did not come back"; sleep 1; shot 2d-main
 # ロック画面では消え、解除すると戻る
