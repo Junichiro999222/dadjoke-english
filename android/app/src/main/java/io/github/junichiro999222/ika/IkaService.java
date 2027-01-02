@@ -23,7 +23,6 @@ import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
-import android.view.VelocityTracker;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
@@ -38,6 +37,7 @@ import com.google.mlkit.vision.text.Text;
 import com.google.mlkit.vision.text.TextRecognition;
 import com.google.mlkit.vision.text.TextRecognizer;
 import com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions;
+import java.util.ArrayDeque;
 
 /** 画面に浮かぶいかちゃん。タップしたときだけ画面を撮り、端末の中で文字を読み取る。 */
 public class IkaService extends AccessibilityService {
@@ -134,14 +134,18 @@ public class IkaService extends AccessibilityService {
         Ui.noBackGesture(ika);
         ika.setOnClickListener(v -> capture());
         ika.setOnTouchListener(new View.OnTouchListener() {
-            float x, y; int fx, fy; boolean moved, held; VelocityTracker speed;
-            /** いかちゃんと一緒に窓も動くので、画面上の位置で速さを測る。 */
-            void track(MotionEvent e) { MotionEvent r = MotionEvent.obtain(e); r.offsetLocation(e.getRawX() - e.getX(), e.getRawY() - e.getY()); speed.addMovement(r); r.recycle(); }
+            float x, y; int fx, fy; boolean moved, held;
+            /** 直前の指の位置（時刻, x, y）。標準の VelocityTracker は、動きが飛び飛びに届くと「止まっていた」とみなすので使わない。 */
+            final ArrayDeque<float[]> trail = new ArrayDeque<>();
+            void track(MotionEvent e) {
+                float t = e.getEventTime() - e.getDownTime();
+                trail.add(new float[]{t, e.getRawX(), e.getRawY()});
+                while (trail.size() > 1 && t - trail.peekFirst()[0] > 120) trail.removeFirst();
+            }
             final Runnable hold = () -> { held = true; ika.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); settings(); };
             @Override public boolean onTouch(View v, MotionEvent e) {
                 if (v != ika) return true;   // 終了したあとに、残りのドラッグが届くことがある
-                if (speed == null) speed = VelocityTracker.obtain();
-                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) speed.clear();
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) trail.clear();
                 track(e);
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
@@ -167,8 +171,10 @@ public class IkaService extends AccessibilityService {
                                 ui.post(() -> Dest.setOff(IkaService.this, true));
                                 break;
                             }
-                            speed.computeCurrentVelocity(1000);
-                            glide(speed.getXVelocity(), speed.getYVelocity());
+                            ikaAt.x = fx + Math.round(e.getRawX() - x); ikaAt.y = fy + Math.round(e.getRawY() - y);
+                            float[] a = trail.peekFirst(), b = trail.peekLast();
+                            float sec = Math.max(.016f, (b[0] - a[0]) / 1000);
+                            glide((b[1] - a[1]) / sec, (b[2] - a[2]) / sec);
                         } else if (!held) v.performClick();
                         break;
                     case MotionEvent.ACTION_CANCEL:
@@ -245,7 +251,7 @@ public class IkaService extends AccessibilityService {
         g.addListener(new AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(Animator a) { if (glide == g) { glide = null; rest(); } }
         });
-        Log.i(TAG, "glide from " + (x0 + side() / 2) + " " + (y0 + side() / 2));
+        Log.i(TAG, "glide from " + (x0 + side() / 2) + " " + (y0 + side() / 2) + " speed " + Math.round(Math.hypot(vx, vy)));
         g.start();
     }
     private void rest() { Log.i(TAG, "rest " + (ikaAt.x + side() / 2) + " " + (ikaAt.y + side() / 2)); }
