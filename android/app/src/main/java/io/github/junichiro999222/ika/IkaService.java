@@ -396,6 +396,7 @@ public class IkaService extends AccessibilityService {
         picked.setPadding(dp(8), 0, dp(8), dp(8));
         bar.addView(picked, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout row = new LinearLayout(this);
+        row.setBaselineAligned(false);   // 文字の大きさが違っても、ボタンの高さをそろえる
         TextView mean = Ui.pill(this, "意味", true, v -> ask(view));
         mean.setTextSize(19);
         mean.setPadding(0, 0, 0, 0);

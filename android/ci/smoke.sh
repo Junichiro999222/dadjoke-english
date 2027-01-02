@@ -66,7 +66,7 @@ B=$(at bar); set -- $B; adb shell input swipe $1 $2 $1 $(($2-900)) 400; sleep .5
 set -- $ASK; tap "$1 $(($2-900))"
 wait_log 'open float' || die "float not opened"; wait_log 'loaded ' >/dev/null || die "ChatGPT not loaded"; for i in 1 2 3 4 5; do shot 4-busy$i; done; sleep 12; shot 4-float
 wait_log 'seated' >/dev/null || die "squid did not move into the bar"
-wait_log 'state ready' || echo "::warning::answer did not finish"; wait_log 'show "answer' >/dev/null || die "did not scroll to the answer"; sleep 1; shot 4a-ready
+wait_log 'state ready' || echo "::warning::answer did not finish"; wait_log 'show "answer' >/dev/null || wait_log 'show "answer' >/dev/null || die "did not scroll to the answer"; sleep 1; shot 4a-ready
 set -- $(at grip); adb shell input swipe $1 $2 $(($1-250)) $(($2-250)) 500; wait_log 'resized' || die "resize not saved"; sleep 1
 set -- $(at title); adb shell input swipe $1 $2 $(($1+100)) $(($2-400)) 500; sleep 1; shot 4b-moved
 # キーボードをよける（下に戻してから入力欄を触る）
@@ -103,6 +103,7 @@ adb logcat -c; adb shell settings put secure enabled_accessibility_services '""'
 IKA_AT=$(at squid); capture chat-first; shot 8a-buttons; tap "$(at talk)"; wait_log 'chat only' || die "chat did not open alone (first)"
 wait_log 'state ready' || wait_log 'state ready' || die "ChatGPT did not load (chat only)"; sleep 2; shot 8b-chat-first
 IKA_AT=$(at seat); capture chat-first-ask; again 1 8c-first-ask
+grep -q "IKA .*: resend" $OUT/ika.txt && echo "::notice::an unsent question was sent again"
 adb logcat -d -b crash | grep -q $PKG && die "app crashed"
 adb logcat -d -b events | grep am_anr | grep -q $PKG && die "app froze"
 echo "::notice::smoke passed"

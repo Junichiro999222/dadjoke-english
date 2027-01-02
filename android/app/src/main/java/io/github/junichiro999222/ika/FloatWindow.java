@@ -69,6 +69,7 @@ class FloatWindow {
     private String state = "";
     private long asked, moodAt;
     private boolean touched = true;   // 質問のあとに自分で触ったら、勝手にスクロールしない
+    private int resent = -1;   // 送り直しは1つの質問につき1回だけ
     private boolean waiting;   // 質問してから、ChatGPTが考え始めるまで
 
     /** 窓の外を触ったら、キーボードと戻るボタンを下のアプリに返す。 */
@@ -174,6 +175,23 @@ class FloatWindow {
     // ---------- 質問を送る ----------
     private void fresh(String q) {
         state = ""; web.loadUrl(new Uri.Builder().scheme("https").authority("chatgpt.com").path("/").appendQueryParameter("q", q).build().toString());
+        int id = ask;
+        if (resent != id) ui.postDelayed(() -> check(q, id, 0, 0), 4000);
+    }
+    /** アドレスで渡した質問は、たまに入力欄に残ったまま送られない。待機中なのに発言がない状態が続いたら、1回だけ送り直す。 */
+    private void check(String q, int id, int n, int idle) {
+        if (stale(id) || touched || n > 60) return;
+        web.evaluateJavascript("[" + Page.STATE + "," + Page.COUNT + "].join()", r -> {
+            if (stale(id) || touched) return;
+            String k = r.replace("\"", "");
+            if (k.matches("\\w+,[1-9]\\d*")) return;   // 送られている
+            String url = web.getUrl();
+            int i = k.equals("ready,0") && url != null && "chatgpt.com".equals(Uri.parse(url).getHost()) ? idle + 1 : 0;
+            if (i < 5) { ui.postDelayed(() -> check(q, id, n + 1, i), 1000); return; }
+            Log.i(IkaService.TAG, "resend");
+            resent = id; waiting = true;
+            type(q, id, 0);
+        });
     }
     private boolean stale(int id) { return id != ask || web == null; }
     private void type(String q, int id, int n) {
